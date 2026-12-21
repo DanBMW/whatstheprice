@@ -690,6 +690,13 @@
   .nb,.nextbar small,.pcount{text-transform:none;letter-spacing:0;font-weight:700}
   .nb{font-size:13px}
   @media (max-width:640px){ .brand span{font-size:1.02rem} .brand .tag{width:34px;height:34px} .ptsbadge{height:36px;padding:0 8px;font-size:13px} .snd{width:36px;height:36px} }
+  /* countdowns on Higher or Lower and Which costs more? (Dan, 21 Dec) */
+  .gtimer{display:flex;align-items:center;gap:10px;margin:6px 0 10px}
+  .gtimer i{flex:1;height:10px;border-radius:99px;background:#e3dccd;overflow:hidden;border:2px solid var(--ink)}
+  .gtimer u{display:block;height:100%;width:100%;background:var(--ink);transform-origin:left;text-decoration:none}
+  .gtimer b{font-weight:900;font-size:18px;min-width:2.6em;text-align:right}
+  .gtimer.low u{background:#c62d1f}.gtimer.low b{color:#c62d1f}
+  .hrow.timeout .hg{color:var(--mute)}
   @media (max-width:640px){ .sticker{width:84px;height:84px;font-size:23px;right:12px;top:12px} .teaser .tt{font-size:20px} .home{gap:10px} }
 
   /* ---- our own number pad on phones: the phone keyboard never opens, so the car stays in view ---- */
@@ -704,6 +711,18 @@
   @media (max-width:640px){
     body.touch #s-play .gal{height:clamp(130px,calc(100dvh - 610px),240px)}
     body.touch #s-play .timerrow{display:none}
+    /* a modified car on a phone: the two prices side by side, so the pad still fits (Dan, 21 Dec) */
+    body.touch #s-play:has(#guessForm.two) .gal{height:clamp(120px,calc(100dvh - 660px),220px)}
+    body.touch #guessForm.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+    body.touch #guessForm.two > *{grid-column:1/-1}
+    body.touch #guessForm.two > .price,body.touch #guessForm.two #modGuessWrap > .price{grid-column:auto}
+    body.touch #guessForm.two #modGuessWrap{display:contents}
+    body.touch #guessForm.two .modq{order:-1;grid-column:1/-1;margin:0;font-size:13px}
+    body.touch #guessForm.two .modq b{display:none}
+    body.touch #guessForm.two .price{position:relative;padding:20px 10px 6px;min-height:0}
+    body.touch #guessForm.two .price::after{content:attr(data-cap);position:absolute;left:12px;top:5px;font-size:11px;font-weight:800;color:var(--mute,#6f695d)}
+    body.touch #guessForm.two .price input{font-size:24px;min-width:0;width:100%}
+    body.touch #guessForm.two .price span{font-size:20px}
     body.touch #gal .ring{position:absolute;left:10px;top:10px;width:50px;height:50px;background:var(--card);border-radius:50%;border:2px solid var(--ink)}
     body.touch #gal .ring svg{width:46px;height:46px}
     body.touch #gal .ring .t{font-size:17px}
@@ -846,10 +865,10 @@
           <p><b id="pAsk">What does it sell for?</b><span id="pAskSub">The retail price at a dealership</span></p>
         </div>
         <form id="guessForm" autocomplete="off">
-          <label class="price" for="guess"><span>&pound;</span><input id="guess" inputmode="numeric" enterkeyhint="next" placeholder="0" aria-label="Your price in pounds" maxlength="9"></label>
+          <label class="price" for="guess" data-cap="Car price"><span>&pound;</span><input id="guess" inputmode="numeric" enterkeyhint="next" placeholder="0" aria-label="Your price in pounds" maxlength="9"></label>
           <div id="modGuessWrap" hidden>
             <p class="modq"><b>And what's been spent on mods?</b><span id="modListShow"></span></p>
-            <label class="price" for="modGuess"><span>&pound;</span><input id="modGuess" inputmode="numeric" enterkeyhint="done" placeholder="0" aria-label="Spent on mods, in pounds" maxlength="9"></label>
+            <label class="price" for="modGuess" data-cap="Spent on mods"><span>&pound;</span><input id="modGuess" inputmode="numeric" enterkeyhint="done" placeholder="0" aria-label="Spent on mods, in pounds" maxlength="9"></label>
           </div>
           <p class="hint" id="pHint">Type your price and lock it in. If the clock runs out, whatever you've typed counts.</p>
           <button class="btn primary block" type="submit" id="lockIn">Lock it in</button>
@@ -900,6 +919,7 @@
       <span class="strikes" id="mStrikes" aria-label="Strikes"></span>
       <button class="btn ghost" type="button" id="mBack">Done</button>
     </div>
+    <div class="gtimer" id="mTimer" hidden><i><u></u></i><b class="num">0:20</b></div>
     <div class="mpair" id="mPair"></div>
     <div class="mover" id="mOver" hidden>
       <h2 id="moTitle"></h2>
@@ -928,6 +948,7 @@
         <div class="bits" id="hBits"></div>
         <div class="hrows" id="hRows"></div>
         <form id="hForm" autocomplete="off" hidden>
+          <div class="gtimer" id="hTimer" hidden><i><u></u></i><b class="num">0:30</b></div>
           <label class="price" for="hGuess"><span>&pound;</span><input id="hGuess" inputmode="numeric" enterkeyhint="go" placeholder="0" maxlength="9" aria-label="Your price in pounds"></label>
           <p class="hint" id="hLeft">Six guesses. The retail price it's advertised at, within 5% wins.</p>
           <button class="btn primary block" type="submit">Guess</button>

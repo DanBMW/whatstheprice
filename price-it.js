@@ -1000,6 +1000,7 @@ async function play(car, isDaily) {
   $('pAsk').textContent = car.kind === 'stock' ? 'What does it sell for?' : 'What\u2019s it worth?';
   $('pAskSub').textContent = car.kind === 'stock' ? 'The retail price at a dealership' : 'What would it sell for? Be realistic';
   $('modGuessWrap').hidden = !car.mods;
+  $('guessForm').classList.toggle('two', !!car.mods);
   $('modListShow').textContent = car.modlist ? 'The mods: ' + car.modlist : '';
   $('pHint').textContent = car.mods ? 'Two numbers this time. If the clock runs out, whatever you\u2019ve typed counts.' : 'Type your price and lock it in. If the clock runs out, whatever you\u2019ve typed counts.';
   $('guess').value = ''; $('modGuess').value = '';
@@ -1463,6 +1464,29 @@ function moreCard(car, side) {
   const p = el('div', 'mprice num', '\u00a3???'); b.appendChild(p);
   return b;
 }
+/* A countdown bar (Dan, 21 Dec: "20 seconds each car" on Which costs more?, "30 seconds per
+   guess" on Higher or Lower). Stops by itself if the player leaves the screen. */
+const TIMERS = {};
+function countdown(id, secs, screenId, onEnd) {
+  stopCountdown(id);
+  const box = $(id), bar = box.querySelector('u'), lab = box.querySelector('b'), t0 = performance.now();
+  box.hidden = false; let last = null;
+  const draw = (left) => {
+    bar.style.transform = 'scaleX(' + Math.max(0, left / secs) + ')';
+    const n = Math.ceil(left); lab.textContent = '0:' + String(n).padStart(2, '0');
+    box.classList.toggle('low', left <= 5);
+    if (n !== last) { if (last != null && n <= 5 && n > 0) SFX.tick(n); last = n; }
+  };
+  draw(secs);
+  TIMERS[id] = setInterval(() => {
+    if ($(screenId).hidden) return stopCountdown(id);
+    const left = secs - (performance.now() - t0) / 1000;
+    if (left <= 0) { draw(0); stopCountdown(id); onEnd(); return; }
+    draw(left);
+  }, 100);
+}
+function stopCountdown(id) { clearInterval(TIMERS[id]); TIMERS[id] = null; }
+const MORE_SECS = 20, HILO_SECS = 30;
 function moreDraw() {
   $('mScore').textContent = MORE.score; $('mStreak').textContent = MORE.streak;
   $('mStrikes').innerHTML = [0, 1, 2].map((i) => '<i class="' + (i < MORE.strikes ? 'on' : '') + '">\u2715</i>').join('');
@@ -1474,6 +1498,7 @@ function moreRound() {
   const ca = moreCard(a, 0), cb = moreCard(b, 1);
   box.append(ca, el('div', 'mvs', 'or'), cb);
   [ca, cb].forEach((c) => { c.onclick = () => morePickSide(+c.dataset.side); });
+  countdown('mTimer', MORE_SECS, 's-more', () => morePickSide(-1));
   /* the next pair's photos load while this one is played */
   setTimeout(() => { if (!MORE) return; const nx = morePick(); nx.forEach((c) => { const i = new Image(); i.src = c.images[0] || c.card; }); }, 300);
 }
@@ -1484,13 +1509,13 @@ function countUp(node, to) {
 }
 function morePickSide(side) {
   if (!MORE || MORE.busy || MORE.over) return;
-  MORE.busy = true;
-  const [a, b] = MORE.pair, chosen = MORE.pair[side], other = MORE.pair[1 - side];
-  const right = chosen.price >= other.price;
+  MORE.busy = true; stopCountdown('mTimer');
+  const timedOut = side < 0, [a, b] = MORE.pair;
+  const right = !timedOut && MORE.pair[side].price >= MORE.pair[1 - side].price;
   const cards = $('mPair').querySelectorAll('.mcar');
   cards.forEach((c, i) => { countUp(c.querySelector('.mprice'), MORE.pair[i].price); c.classList.add('shown'); });
-  cards[side].classList.add(right ? 'win' : 'lose');
-  cards[1 - side].classList.add(right ? 'other' : 'win');
+  if (timedOut) { const w = a.price >= b.price ? 0 : 1; cards[w].classList.add('win'); cards[1 - w].classList.add('other'); toast('⏰ Time’s up! That’s a strike.', 1600); }
+  else { cards[side].classList.add(right ? 'win' : 'lose'); cards[1 - side].classList.add(right ? 'other' : 'win'); }
   if (right) {
     MORE.score++; MORE.streak++; MORE.best = Math.max(MORE.best, MORE.streak); MORE.log.push(1);
     SFX.result(MORE.streak % 5 === 0 ? 5 : 3, true);
@@ -1503,7 +1528,7 @@ function morePickSide(side) {
   setTimeout(() => { if (!MORE) return; if (MORE.strikes >= 3) moreOver(); else moreRound(); }, right ? 1300 : 1900);
 }
 function moreOver() {
-  MORE.over = true;
+  MORE.over = true; stopCountdown('mTimer'); $('mTimer').hidden = true;
   const pts = MORE.score * MORE_PTS; if (pts) addPoints(pts);
   const st = store.get('piMore', { best: 0, bestStreak: 0, played: 0 });
   const pb = MORE.score > (st.best || 0);
@@ -1519,7 +1544,7 @@ function moreOver() {
 function moreGrid() { const l = MORE.log.slice(-40); return l.map((x) => (x ? '\u2705' : '\u274c')).join(''); }
 async function moreScreen(fromFlow) {
   show('more');
-  $('mOver').hidden = true; $('mBar').hidden = false; $('mPair').innerHTML = '<div class="carsub"><span class="spin"></span> Lining up the cars\u2026</div>';
+  $('mOver').hidden = true; $('mBar').hidden = false; $('mTimer').hidden = true; $('mPair').innerHTML = '<div class="carsub"><span class="spin"></span> Lining up the cars\u2026</div>';
   $('mEyebrow').textContent = fromFlow ? '\ud83d\udd25 Streak time' : '\ud83d\udd25 Streak mode';
   $('mBack').textContent = fromFlow ? 'Back to the cars' : 'Done';
   $('moNext').innerHTML = fromFlow ? 'Back to the cars <span aria-hidden="true">&rarr;</span>' : 'Price some cars <span aria-hidden="true">&rarr;</span>';
@@ -1529,7 +1554,7 @@ async function moreScreen(fromFlow) {
   moreDraw(); moreRound();
   ga('pi_more_start', { from_flow: !!fromFlow });
 }
-function moreStop() { MORE = null; }
+function moreStop() { MORE = null; stopCountdown('mTimer'); }
 $('mBack').onclick = () => { const f = MORE && MORE.fromFlow; if (MORE && !MORE.over && MORE.score) moreOver(); moreStop(); f ? nextCar(null) : go('home'); };
 $('moAgain').onclick = () => moreScreen(MORE && MORE.fromFlow);
 $('moNext').onclick = () => { moreStop(); nextCar(null); };
@@ -1567,6 +1592,7 @@ function hiloRows(car) {
     const g = s.g[i], row = el('div', 'hrow');
     if (g == null) { row.classList.add('empty'); row.appendChild(el('span', 'num', (i + 1) + '')); box.appendChild(row); continue; }
     const band = hiloBand(g, car.price); row.classList.add(band);
+    if (!g) { row.classList.add('timeout'); row.appendChild(el('span', 'num hg', '\u23f0 Time\u2019s up')); row.appendChild(el('span', 'hhint', 'No guess')); box.appendChild(row); continue; }
     row.appendChild(el('span', 'num hg', money(g)));
     row.appendChild(el('span', 'hhint', band === 'win' ? '\u2705 Got it' : (g < car.price ? '\u2b06\ufe0f Higher' : '\u2b07\ufe0f Lower') + (band === 'close' ? ' \u00b7 close!' : '')));
     box.appendChild(row);
@@ -1598,11 +1624,23 @@ async function hiloScreen() {
   $('hBits').innerHTML = ''; (car.bits || []).slice(0, 4).forEach((b) => $('hBits').appendChild(el('span', null, b)));
   hiloRows(car);
   const s = hiloState();
-  if (s.done) hiloEnd(car, false); else { $('hForm').hidden = false; $('hGuess').value = ''; hiloLeft(car); }
+  if (s.done) hiloEnd(car, false); else { $('hForm').hidden = false; $('hGuess').value = ''; hiloLeft(car); hiloClock(); }
   ga('pi_hilo_open');
 }
+/* 30 seconds a guess: whatever's typed counts when it runs out, or the guess is lost */
+function hiloClock() {
+  countdown('hTimer', HILO_SECS, 's-hilo', () => {
+    const car = HILO, s = hiloState(); if (!car || !s || s.done) return;
+    if (digits($('hGuess').value) >= 100) { $('hForm').requestSubmit(); return; }
+    s.g.push(0);
+    if (s.g.length >= HILO_TRIES) { s.done = true; s.win = false; }
+    store.set('piHilo', s); hiloRows(car); $('hGuess').value = '';
+    toast('\u23f0 Time\u2019s up! That guess is gone.', 1800);
+    if (s.done) hiloEnd(car, true); else { SFX.result(0, true); hiloLeft(car); hiloClock(); }
+  });
+}
 function hiloEnd(car, fresh) {
-  const s = hiloState();
+  const s = hiloState(); stopCountdown('hTimer');
   $('hForm').hidden = true; $('hDone').hidden = false;
   $('hdTitle').textContent = s.win ? (s.g.length === 1 ? 'First go! Unbelievable.' : 'Got it in ' + s.g.length + '!') : 'Out of guesses';
   $('hdPrice').textContent = money(car.price);
@@ -1637,7 +1675,7 @@ $('hForm').addEventListener('submit', (e) => {
   hiloRows(car);
   $('hGuess').value = '';
   if (s.done) hiloEnd(car, true);
-  else { SFX.result(band === 'close' ? 2 : 1, true); hiloLeft(car); $('hGuess').focus(); }
+  else { SFX.result(band === 'close' ? 2 : 1, true); hiloLeft(car); hiloClock(); $('hGuess').focus(); }
 });
 moneyInput($('hGuess'));
 keypad([$('hGuess')], $('hLeft'));
