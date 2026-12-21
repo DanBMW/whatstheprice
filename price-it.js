@@ -903,7 +903,7 @@ async function home() {
     /* nothing about the car until they start: the model is the first clue */
     $('teaserTitle').textContent = played ? DAILY.year + ' ' + DAILY.title : 'Mystery car';
     $('teaser').classList.toggle('open', !!played);
-    $('playToday').textContent = played ? "See today's result" : "Play today's car";
+    $('playToday').textContent = 'Value some cars';   /* Dan, 21 Dec */
   } else {
     $('teaserTitle').textContent = 'The forecourt is restocking. Try the crowd\u2019s cars.';
   }
@@ -921,7 +921,12 @@ async function home() {
   } else wk.hidden = true;
   fillGrid($('homeCrowd'), await carsToPrice(4), 'The cars are on their way.');
 }
-$('playToday').onclick = () => DAILY && start(DAILY, true);
+/* "Value some cars" (Dan, 21 Dec): today's car first, then the next car not yet priced */
+$('playToday').onclick = async () => {
+  if (DAILY && !store.get('piPlays', {})[DAILY.key]) return start(DAILY, true);
+  const q = await queue();
+  if (q.next) play(q.next, false); else crowdScreen();
+};
 /* Streak and countdown under the start button: guard the streak before it's lost */
 function drawStreak() {
   const s = stats(), line = $('streakLine'), today = ukDate(), y = ukDate(new Date(Date.now() - 864e5)), left = leftText(untilTomorrow());
