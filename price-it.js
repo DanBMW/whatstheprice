@@ -440,12 +440,13 @@ const STRING_PATH = 'M10.6 22.6c-3.4-2.8-5-7.4-3.2-11.6 1-2.3 3-3.7 5.4-4.4';
 function drawMark(x, cx, cy, size) {
   x.save(); x.translate(cx - size / 2, cy - size / 2); x.scale(size / 48, size / 48);
   x.lineCap = 'round'; x.lineJoin = 'round';
-  x.strokeStyle = '#b9b5ab'; x.lineWidth = 1.4; x.stroke(new Path2D(STRING_PATH));
+  x.strokeStyle = '#14120e'; x.lineWidth = 1.6; x.stroke(new Path2D(STRING_PATH));
   x.translate(26, 26); x.rotate(-16 * Math.PI / 180); x.translate(-26, -26);
-  x.strokeStyle = '#d6b46a'; x.lineWidth = 2; x.stroke(new Path2D(TAG_PATH));
-  x.beginPath(); x.arc(15.6, 26, 2.1, 0, Math.PI * 2); x.lineWidth = 1.8; x.stroke();
-  x.strokeStyle = '#ece9e1'; x.lineWidth = 2.1; x.stroke(new Path2D(Q_PATH));
-  x.fillStyle = '#ece9e1'; x.beginPath(); x.arc(30.7, 33.2, 1.35, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#ff5a1f'; x.fill(new Path2D(TAG_PATH));
+  x.strokeStyle = '#14120e'; x.lineWidth = 2.4; x.stroke(new Path2D(TAG_PATH));
+  x.fillStyle = '#f3efe6'; x.beginPath(); x.arc(15.6, 26, 2.1, 0, Math.PI * 2); x.fill(); x.lineWidth = 1.8; x.stroke();
+  x.strokeStyle = '#ffffff'; x.lineWidth = 2.4; x.stroke(new Path2D(Q_PATH));
+  x.fillStyle = '#ffffff'; x.beginPath(); x.arc(30.7, 33.2, 1.5, 0, Math.PI * 2); x.fill();
   x.restore();
 }
 function loadImg(src) {
@@ -454,65 +455,65 @@ function loadImg(src) {
 async function shareImage(car, fmt, n) {
   await fullPhotos(car);
   const img = await loadImg((car.images && car.images[0]) || car.thumb);
-  try { await Promise.all(['400 90px Sentient', 'italic 400 90px Sentient', '500 40px Satoshi', '700 40px Satoshi'].map((f) => document.fonts.load(f))); } catch (e) {}
+  try { await Promise.all(['850 90px Archivo', '900 90px Archivo', '500 40px Archivo', '700 40px Archivo'].map((f) => document.fonts.load(f))); } catch (e) {}
   const story = fmt === 'story', W = 1080, H = story ? 1920 : 1350;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d'), serif = '"Sentient", Georgia, serif', sans = '"Satoshi", system-ui, sans-serif';
+  const x = c.getContext('2d'), serif = '"Archivo", system-ui, sans-serif', sans = '"Archivo", system-ui, sans-serif';
   const L = story
     ? { mark: 160, head1: 340, head2: 442, hs: 98, pw: 880, top: 540, chips: 1420, secs: 1530, foot: 1650, url: 1700 }
     : { mark: 92, head1: 228, head2: 0, hs: 66, pw: 700, top: 300, chips: 1028, secs: 1108, foot: 1196, url: 1222 };
   /* background: ink with a soft blue light and a fine hairline frame */
-  x.fillStyle = '#0a0c0f'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#f3efe6'; x.fillRect(0, 0, W, H);
   const g = x.createRadialGradient(W * 0.78, L.top + 200, 40, W * 0.78, L.top + 200, 900);
-  g.addColorStop(0, 'rgba(21,89,207,.30)'); g.addColorStop(1, 'rgba(10,12,15,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  x.strokeStyle = 'rgba(236,233,225,.14)'; x.lineWidth = 2; x.strokeRect(36, 36, W - 72, H - 72);
+  g.addColorStop(0, 'rgba(255,210,63,0)'); g.addColorStop(1, 'rgba(255,210,63,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.strokeStyle = '#14120e'; x.lineWidth = 5; x.strokeRect(36, 36, W - 72, H - 72);
   /* header: the logo mark, the name, by Dan Sells */
   x.textAlign = 'left'; x.textBaseline = 'middle';
-  x.font = '400 46px ' + serif; const nameW = x.measureText('What\u2019s The Price?').width;
+  x.font = '900 50px ' + serif; const nameW = x.measureText('WHAT\u2019S THE PRICE?').width;
   const mx = (W - (86 + nameW)) / 2;
   drawMark(x, mx + 36, L.mark, 78);
-  x.fillStyle = '#ece9e1'; x.fillText('What\u2019s The Price?', mx + 86, L.mark - 8);
-  x.fillStyle = '#847f75'; x.font = '500 20px ' + sans; x.fillText('D A N   S E L L S', mx + 88, L.mark + 30);
+  x.fillStyle = '#14120e'; x.fillText('WHAT\u2019S THE PRICE?', mx + 86, L.mark - 8);
+  x.fillStyle = '#6f695d'; x.font = '500 20px ' + sans; x.fillText('D A N   S E L L S', mx + 88, L.mark + 30);
   /* the question */
-  x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = '#ece9e1';
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = '#14120e';
   /* with n, the results version: how many have guessed, never what they said, so friends still guess */
   const h1 = n ? n.toLocaleString('en-GB') + (n === 1 ? ' person has' : ' people have') : 'Guess what my', h2 = n ? 'priced my car' : 'car is worth';
   if (story) {
-    x.font = '400 ' + L.hs + 'px ' + serif; x.fillText(h1, W / 2, L.head1);
-    x.font = 'italic 400 ' + L.hs + 'px ' + serif; x.fillText(h2, W / 2, L.head2);
+    x.font = '850 ' + L.hs + 'px ' + serif; x.fillText(h1, W / 2, L.head1);
+    x.fillStyle = '#ff5a1f'; x.font = '850 ' + L.hs + 'px ' + serif; x.fillText(h2, W / 2, L.head2);
   } else {
-    x.font = '400 ' + L.hs + 'px ' + serif; const a = n ? n.toLocaleString('en-GB') + ' guesses. ' : 'Guess what my ', b = n ? 'Your go?' : 'car is worth';
-    const aw = x.measureText(a).width; x.font = 'italic 400 ' + L.hs + 'px ' + serif; const bw = x.measureText(b).width;
-    x.textAlign = 'left'; x.font = '400 ' + L.hs + 'px ' + serif; x.fillText(a, (W - aw - bw) / 2, L.head1);
-    x.font = 'italic 400 ' + L.hs + 'px ' + serif; x.fillText(b, (W - aw - bw) / 2 + aw, L.head1); x.textAlign = 'center';
+    x.font = '850 ' + L.hs + 'px ' + serif; const a = n ? n.toLocaleString('en-GB') + ' guesses. ' : 'Guess what my ', b = n ? 'Your go?' : 'car is worth';
+    const aw = x.measureText(a).width; const bw = x.measureText(b).width;
+    x.textAlign = 'left'; x.fillText(a, (W - aw - bw) / 2, L.head1);
+    x.fillStyle = '#ff5a1f'; x.fillText(b, (W - aw - bw) / 2 + aw, L.head1); x.textAlign = 'center';
   }
   /* the print: ivory border, photo, caption, tape, tipped a touch */
   const pw = L.pw, ph = Math.round(pw * 0.66), pad = 24, cap = story ? 104 : 90, cw = pw + pad * 2, chh = ph + pad + cap;
   const cx = W / 2, cy = L.top + chh / 2;
   x.save(); x.translate(cx, cy); x.rotate(-2.6 * Math.PI / 180);
-  x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 50; x.shadowOffsetY = 24;
-  x.fillStyle = '#ece9e1'; x.fillRect(-cw / 2, -chh / 2, cw, chh); x.shadowColor = 'transparent';
+  x.shadowColor = 'rgba(20,18,14,.22)'; x.shadowBlur = 50; x.shadowOffsetY = 24;
+  x.fillStyle = '#ffffff'; x.fillRect(-cw / 2, -chh / 2, cw, chh); x.shadowColor = 'transparent';
   const sc = Math.max(pw / img.width, ph / img.height), dw = img.width * sc, dh = img.height * sc;
   x.save(); x.beginPath(); x.rect(-pw / 2, -chh / 2 + pad, pw, ph); x.clip();
   x.drawImage(img, -dw / 2, -chh / 2 + pad + (ph - dh) / 2, dw, dh); x.restore();
-  x.fillStyle = '#14181d'; x.textAlign = 'left'; x.font = (story ? 'italic 400 46px ' : 'italic 400 40px ') + serif;
+  x.fillStyle = '#14181d'; x.textAlign = 'left'; x.font = (story ? '700 42px ' : '700 36px ') + serif;
   let capText = car.year + ' ' + car.title; while (x.measureText(capText).width > pw - 260 && capText.length > 8) capText = capText.slice(0, -2).trim() + '\u2026';
   x.fillText(capText, -pw / 2 + 6, chh / 2 - cap / 2 + 14);
   /* tape on the top corners */
-  x.fillStyle = 'rgba(214,180,106,.55)';
+  x.fillStyle = 'rgba(255,210,63,.9)';
   [[-cw / 2 + 40, -chh / 2 - 6, -38], [cw / 2 - 40, -chh / 2 - 6, 36]].forEach(([tx, ty, r]) => {
     x.save(); x.translate(tx, ty); x.rotate(r * Math.PI / 180); x.fillRect(-70, -20, 140, 40); x.restore();
   });
   /* the price tag hanging off the bottom right corner */
   const tw = story ? 300 : 250, th = story ? 140 : 116, tx0 = cw / 2 - tw + 60, ty0 = chh / 2 - th / 2 - 10;
-  x.strokeStyle = '#b9b5ab'; x.lineWidth = 4; x.beginPath();
+  x.strokeStyle = '#14120e'; x.lineWidth = 4; x.beginPath();
   x.moveTo(cw / 2 - 120, chh / 2 - cap + 20); x.bezierCurveTo(cw / 2 - 200, chh / 2 - 40, tx0 - 40, ty0 + 40, tx0 + th * 0.42, ty0 + th / 2); x.stroke();
   x.save(); x.translate(tx0, ty0 + th / 2); x.rotate(10 * Math.PI / 180);
-  x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = 24; x.shadowOffsetY = 10;
-  x.fillStyle = '#d6b46a'; x.beginPath(); x.moveTo(0, 0); x.lineTo(th * 0.45, -th / 2); x.lineTo(tw, -th / 2); x.lineTo(tw, th / 2); x.lineTo(th * 0.45, th / 2); x.closePath(); x.fill();
+  x.shadowColor = 'rgba(20,18,14,.25)'; x.shadowBlur = 24; x.shadowOffsetY = 10;
+  x.fillStyle = '#ff5a1f'; x.beginPath(); x.moveTo(0, 0); x.lineTo(th * 0.45, -th / 2); x.lineTo(tw, -th / 2); x.lineTo(tw, th / 2); x.lineTo(th * 0.45, th / 2); x.closePath(); x.fill();
   x.shadowColor = 'transparent';
-  x.fillStyle = '#0a0c0f'; x.beginPath(); x.arc(th * 0.36, 0, 11, 0, Math.PI * 2); x.fill();
-  x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '400 ' + (story ? 76 : 64) + 'px ' + serif;
+  x.fillStyle = '#f3efe6'; x.beginPath(); x.arc(th * 0.36, 0, 11, 0, Math.PI * 2); x.fill(); x.fillStyle = '#ffffff';
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '900 ' + (story ? 76 : 64) + 'px ' + serif;
   x.fillText('\u00a3???', th * 0.45 + (tw - th * 0.45) / 2 + 6, 4); x.restore();
   x.restore();
   /* the facts as little chips */
@@ -522,16 +523,16 @@ async function shareImage(car, fmt, n) {
   const cpad = 26, gap = 16, widths = chips.map((t) => x.measureText(t).width + cpad * 2), total = widths.reduce((a, b) => a + b, 0) + gap * (chips.length - 1);
   let px = (W - total) / 2, chH = story ? 70 : 62;
   chips.forEach((t, i) => {
-    x.strokeStyle = 'rgba(236,233,225,.32)'; x.lineWidth = 2; x.strokeRect(px, L.chips - chH / 2, widths[i], chH);
-    x.fillStyle = '#ece9e1'; x.fillText(t, px + widths[i] / 2, L.chips + 2); px += widths[i] + gap;
+    x.strokeStyle = '#14120e'; x.lineWidth = 2; x.strokeRect(px, L.chips - chH / 2, widths[i], chH);
+    x.fillStyle = '#14120e'; x.fillText(t, px + widths[i] / 2, L.chips + 2); px += widths[i] + gap;
   });
-  x.fillStyle = '#d6b46a'; x.font = '700 ' + (story ? 46 : 38) + 'px ' + sans;
+  x.fillStyle = '#ff5a1f'; x.font = '700 ' + (story ? 46 : 38) + 'px ' + sans;
   x.fillText((n ? 'Think you know better? ' : 'You\u2019ve got ') + (car.mods ? 60 : 45) + ' seconds. Go.', W / 2, L.secs);
   /* the invite to everyone else, and where to go */
-  x.fillStyle = '#b9b5ab'; x.font = '500 ' + (story ? 38 : 32) + 'px ' + sans;
+  x.fillStyle = '#4f4a40'; x.font = '500 ' + (story ? 38 : 32) + 'px ' + sans;
   x.fillText('Post your car and see what people value it at \ud83d\udc40', W / 2, L.foot);
   const bw = story ? 620 : 540, bh = story ? 100 : 84, by = L.url + (story ? 30 : 20);
-  x.fillStyle = '#1559cf'; x.fillRect((W - bw) / 2, by, bw, bh);
+  x.fillStyle = '#14120e'; x.fillRect((W - bw) / 2, by, bw, bh);
   x.fillStyle = '#ffffff'; x.font = '700 ' + (story ? 40 : 34) + 'px ' + sans; x.fillText('whatstheprice.co.uk', W / 2, by + bh / 2 + 2);
   return new Promise((res) => c.toBlob(res, 'image/jpeg', 0.9));
 }
@@ -666,39 +667,39 @@ async function challenge() { return shareBeat(); }
 
 /* the picture: a pinboard of the cars, each with a £??? tag, and the score to beat */
 async function beatImage(cars, total, name, fmt) {
-  try { await Promise.all(['400 90px Sentient', 'italic 400 90px Sentient', '500 40px Satoshi', '700 40px Satoshi'].map((f) => document.fonts.load(f))); } catch (e) {}
+  try { await Promise.all(['850 90px Archivo', '900 90px Archivo', '500 40px Archivo', '700 40px Archivo'].map((f) => document.fonts.load(f))); } catch (e) {}
   const imgs = await Promise.all(cars.map((c) => (c.card ? loadImg(c.card).catch(() => null) : Promise.resolve(null))));
   const story = fmt === 'story', W = 1080, H = story ? 1920 : 1350;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d'), serif = '"Sentient", Georgia, serif', sans = '"Satoshi", system-ui, sans-serif';
-  x.fillStyle = '#0a0c0f'; x.fillRect(0, 0, W, H);
+  const x = c.getContext('2d'), serif = '"Archivo", system-ui, sans-serif', sans = '"Archivo", system-ui, sans-serif';
+  x.fillStyle = '#f3efe6'; x.fillRect(0, 0, W, H);
   const g = x.createRadialGradient(W * 0.2, H * 0.55, 40, W * 0.2, H * 0.55, 1000);
-  g.addColorStop(0, 'rgba(21,89,207,.26)'); g.addColorStop(1, 'rgba(10,12,15,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  x.strokeStyle = 'rgba(236,233,225,.14)'; x.lineWidth = 2; x.strokeRect(36, 36, W - 72, H - 72);
+  g.addColorStop(0, 'rgba(255,210,63,0)'); g.addColorStop(1, 'rgba(255,210,63,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.strokeStyle = '#14120e'; x.lineWidth = 5; x.strokeRect(36, 36, W - 72, H - 72);
   const L = story
     ? { mark: 150, h1: 320, h2: 420, hs: 100, score: 570, grid: 680, gw: 820, cols: 2, tile: 300, foot: 1650, url: 1690 }
-    : { mark: 92, h1: 222, h2: 0, hs: 70, score: 330, grid: 400, gw: 960, cols: 3, tile: 250, foot: 1190, url: 1216 };
+    : { mark: 92, h1: 222, h2: 0, hs: 70, score: 330, grid: 420, gw: 960, cols: 3, tile: 292, foot: 1190, url: 1216 };
   /* header */
-  x.textAlign = 'left'; x.textBaseline = 'middle'; x.font = '400 46px ' + serif;
-  const nameW = x.measureText('What\u2019s The Price?').width, mx = (W - (86 + nameW)) / 2;
+  x.textAlign = 'left'; x.textBaseline = 'middle'; x.font = '900 50px ' + serif;
+  const nameW = x.measureText('WHAT\u2019S THE PRICE?').width, mx = (W - (86 + nameW)) / 2;
   drawMark(x, mx + 36, L.mark, 78);
-  x.fillStyle = '#ece9e1'; x.fillText('What\u2019s The Price?', mx + 86, L.mark - 8);
-  x.fillStyle = '#847f75'; x.font = '500 20px ' + sans; x.fillText('D A N   S E L L S', mx + 88, L.mark + 30);
+  x.fillStyle = '#14120e'; x.fillText('WHAT\u2019S THE PRICE?', mx + 86, L.mark - 8);
+  x.fillStyle = '#6f695d'; x.font = '500 20px ' + sans; x.fillText('D A N   S E L L S', mx + 88, L.mark + 30);
   /* the question */
-  x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = '#ece9e1';
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = '#14120e';
   if (story) {
-    x.font = '400 ' + L.hs + 'px ' + serif; x.fillText('Can you beat', W / 2, L.h1);
-    x.font = 'italic 400 ' + L.hs + 'px ' + serif; x.fillText('my score?', W / 2, L.h2);
+    x.font = '850 ' + L.hs + 'px ' + serif; x.fillText('Can you beat', W / 2, L.h1);
+    x.fillStyle = '#ff5a1f'; x.fillText('my score?', W / 2, L.h2);
   } else {
     const a = 'Can you beat ', b = 'my score?';
-    x.font = '400 ' + L.hs + 'px ' + serif; const aw = x.measureText(a).width; x.font = 'italic 400 ' + L.hs + 'px ' + serif; const bw = x.measureText(b).width;
-    x.textAlign = 'left'; x.font = '400 ' + L.hs + 'px ' + serif; x.fillText(a, (W - aw - bw) / 2, L.h1);
-    x.font = 'italic 400 ' + L.hs + 'px ' + serif; x.fillText(b, (W - aw - bw) / 2 + aw, L.h1); x.textAlign = 'center';
+    x.font = '850 ' + L.hs + 'px ' + serif; const aw = x.measureText(a).width; const bw = x.measureText(b).width;
+    x.textAlign = 'left'; x.fillText(a, (W - aw - bw) / 2, L.h1);
+    x.fillStyle = '#ff5a1f'; x.fillText(b, (W - aw - bw) / 2 + aw, L.h1); x.textAlign = 'center';
   }
   /* the score */
-  x.fillStyle = '#d6b46a'; x.font = '700 ' + (story ? 46 : 38) + 'px ' + sans;
+  x.fillStyle = '#ff5a1f'; x.font = '700 ' + (story ? 46 : 38) + 'px ' + sans;
   x.fillText((name ? name + ' scored ' : 'I scored ') + total.toLocaleString('en-GB') + ' points', W / 2, L.score);
-  x.fillStyle = '#b9b5ab'; x.font = '500 ' + (story ? 30 : 26) + 'px ' + sans;
+  x.fillStyle = '#4f4a40'; x.font = '500 ' + (story ? 30 : 26) + 'px ' + sans;
   x.fillText('out of ' + (cars.length * 1000).toLocaleString('en-GB') + ' on these ' + cars.length + ' cars', W / 2, L.score + (story ? 48 : 40));
   /* the pinboard: prints tipped this way and that, each with a gold £??? tag */
   const n = cars.length, cols = L.cols, rows = Math.ceil(n / cols), tw = L.tile, th = Math.round(tw * 0.78);
@@ -708,33 +709,33 @@ async function beatImage(cars, total, name, fmt) {
     const r = Math.floor(i / cols), inRow = Math.min(cols, n - r * cols), col = i % cols;
     const rowW = inRow * tw + (inRow - 1) * gapX, x0 = (W - rowW) / 2 + col * (tw + gapX), y0 = L.grid + r * (th + gapY);
     x.save(); x.translate(x0 + tw / 2, y0 + th / 2); x.rotate(tilts[i % tilts.length] * Math.PI / 180);
-    x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 30; x.shadowOffsetY = 14;
-    x.fillStyle = '#ece9e1'; x.fillRect(-tw / 2, -th / 2, tw, th); x.shadowColor = 'transparent';
+    x.shadowColor = 'rgba(20,18,14,.22)'; x.shadowBlur = 30; x.shadowOffsetY = 14;
+    x.fillStyle = '#ffffff'; x.fillRect(-tw / 2, -th / 2, tw, th); x.shadowColor = 'transparent';
     const pad = 14, pw = tw - pad * 2, ph = th - pad - 50;
     x.save(); x.beginPath(); x.rect(-pw / 2, -th / 2 + pad, pw, ph); x.clip();
     const im = imgs[i];
     if (im) { const sc = Math.max(pw / im.width, ph / im.height); x.drawImage(im, -im.width * sc / 2, -th / 2 + pad + (ph - im.height * sc) / 2, im.width * sc, im.height * sc); }
     else { x.fillStyle = '#14181d'; x.fillRect(-pw / 2, -th / 2 + pad, pw, ph); drawMark(x, 0, -th / 2 + pad + ph / 2, 90); }
     x.restore();
-    x.fillStyle = '#14181d'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.font = 'italic 400 ' + (story ? 26 : 21) + 'px ' + serif;
+    x.fillStyle = '#14181d'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.font = '700 ' + (story ? 24 : 20) + 'px ' + serif;
     let cap = cars[i].year + ' ' + cars[i].title; while (x.measureText(cap).width > pw - 6 && cap.length > 6) cap = cap.slice(0, -2).trim() + '\u2026';
     x.fillText(cap, -pw / 2 + 2, th / 2 - 26);
     /* the tag */
     const gw = story ? 150 : 118, gh = story ? 70 : 56;
     x.save(); x.translate(tw / 2 - gw + 30, -th / 2 + 10); x.rotate(12 * Math.PI / 180);
-    x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = 14; x.shadowOffsetY = 6;
-    x.fillStyle = '#d6b46a'; x.beginPath(); x.moveTo(0, 0); x.lineTo(gh * 0.45, -gh / 2); x.lineTo(gw, -gh / 2); x.lineTo(gw, gh / 2); x.lineTo(gh * 0.45, gh / 2); x.closePath(); x.fill();
-    x.shadowColor = 'transparent'; x.fillStyle = '#0a0c0f'; x.beginPath(); x.arc(gh * 0.36, 0, 6, 0, Math.PI * 2); x.fill();
-    x.textAlign = 'center'; x.font = '400 ' + (story ? 40 : 32) + 'px ' + serif; x.fillText('\u00a3???', gh * 0.45 + (gw - gh * 0.45) / 2 + 2, 2);
+    x.shadowColor = 'rgba(20,18,14,.25)'; x.shadowBlur = 14; x.shadowOffsetY = 6;
+    x.fillStyle = '#ff5a1f'; x.beginPath(); x.moveTo(0, 0); x.lineTo(gh * 0.45, -gh / 2); x.lineTo(gw, -gh / 2); x.lineTo(gw, gh / 2); x.lineTo(gh * 0.45, gh / 2); x.closePath(); x.fill();
+    x.shadowColor = 'transparent'; x.fillStyle = '#f3efe6'; x.beginPath(); x.arc(gh * 0.36, 0, 6, 0, Math.PI * 2); x.fill(); x.fillStyle = '#ffffff';
+    x.textAlign = 'center'; x.font = '900 ' + (story ? 40 : 32) + 'px ' + serif; x.fillText('\u00a3???', gh * 0.45 + (gw - gh * 0.45) / 2 + 2, 2);
     x.restore(); x.restore();
   }
   /* the rules, and where to go */
   x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-  x.fillStyle = '#ece9e1'; x.font = '500 ' + (story ? 38 : 32) + 'px ' + sans;
+  x.fillStyle = '#14120e'; x.font = '500 ' + (story ? 38 : 32) + 'px ' + sans;
   x.fillText('Guess the prices. The nearer you are,', W / 2, L.foot - (story ? 50 : 42));
   x.fillText('the more points you score!', W / 2, L.foot);
   const bw = story ? 620 : 540, bh = story ? 100 : 84, by = L.url + (story ? 30 : 20);
-  x.fillStyle = '#1559cf'; x.fillRect((W - bw) / 2, by, bw, bh);
+  x.fillStyle = '#14120e'; x.fillRect((W - bw) / 2, by, bw, bh);
   x.fillStyle = '#ffffff'; x.font = '700 ' + (story ? 40 : 34) + 'px ' + sans; x.textBaseline = 'middle'; x.fillText('whatstheprice.co.uk', W / 2, by + bh / 2 + 2);
   return new Promise((res) => c.toBlob(res, 'image/jpeg', 0.9));
 }
