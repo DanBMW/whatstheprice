@@ -14,14 +14,15 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0a0c0f">
+<meta name="theme-color" content="#f3efe6">
 <meta property="og:site_name" content="What's The Price?">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":["VideoGame","WebApplication"],"name":"What's The Price?","alternateName":"What's The Price? car price game","url":"https://whatstheprice.co.uk/","description":"A free car price guessing game. One real car, 30 seconds: guess what it sells for, then see how close you were against everyone else. Play Higher or Lower and Which costs more?, or put your own car up and let the public guess what they'd pay.","image":"https://dan-sells.co.uk/price-og.jpg","genre":["Quiz","Puzzle"],"gamePlatform":"Web browser","applicationCategory":"GameApplication","operatingSystem":"Any","playMode":"SinglePlayer","inLanguage":"en-GB","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"GBP"},"author":{"@type":"Person","name":"Dan"}}
 </script>
 <link rel="preconnect" href="https://api.fontshare.com" crossorigin>
 <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
-<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=sentient@400,500&amp;f[]=satoshi@400,500,700&amp;display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&amp;display=swap">
 <link rel="icon" href="price-tag.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-XZL1RF6SV6"></script>
@@ -553,17 +554,182 @@
   .react.on b{color:var(--gold)}
   .react:disabled{cursor:default;opacity:.9}
   .skipmore{background:none;border:0;color:var(--mute);font:inherit;font-size:12px;text-decoration:underline;cursor:pointer;padding:4px 6px}
+
+  /* ==== Forecourt sticker look (Dan, 21 Dec 2026: "stepping away from DanSells design and
+     definitely avoid an AI feeling/looking design", option A). Paper white, black type, a
+     windscreen price sticker in orange, yellow for "your car". One sturdy grotesk, no serif,
+     no gold, no gradients. This block sits last and overrides the older dark skin above. ==== */
+  :root{
+    --bg:#f3efe6; --bg2:#e8e2d4; --card:#fffdf8; --line:rgba(20,18,14,.16); --ink:#14120e; --mute:#4f4a40; --dim:#6f695d;
+    --blue:#14120e; --blue2:#d9480f; --gold:#c2410c; --green:#16803c; --red:#c62d1f;
+    --sticker:#ff5a1f; --yellow:#ffd23f; --r:12px;
+    --font:'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; --serif:var(--font);
+  }
+  html,body{background:var(--bg);color:var(--ink)}
+  a{color:var(--ink)}
+  h1,h2,h3,.big,#rBig,.bscore b,.sheetcard h3,.btile p,.dansays p,.price input,.ring .t,.btag,.spoth{font-family:var(--font);font-style:normal}
+  h1,h2,h3,.big,#rBig,.spoth{font-weight:850;letter-spacing:-.02em;font-stretch:88%;color:var(--ink)}
+  h1 em,h2 em{font-style:normal;color:var(--sticker)}
+  .lede,.band p,.weekly p,.callout p,.check,.spotoffer span,.beatline span,.regnote,.notify p{color:var(--mute)}
+  .eyebrow,.grade,.teaser .tag,.pcount,.fact small,.vs small,.nextbar small,.sheettab,.nb{letter-spacing:.03em}
+  .eyebrow{color:var(--ink);font-weight:800;font-size:13px;text-transform:none}
+  .eyebrow::after{display:none}
+  .grade{color:var(--gold);font-weight:800}
+
+  .brand{gap:8px}
+  .brand span{font-family:var(--font);font-weight:900;text-transform:uppercase;letter-spacing:-.01em;font-stretch:80%;font-size:1.25rem;line-height:1;color:var(--ink)}
+  .brand small{letter-spacing:.18em;color:var(--dim);font-weight:700;font-stretch:100%}
+  .nav button{text-transform:none;letter-spacing:0;font-size:14px;font-weight:700;color:var(--mute);border-radius:10px}
+  .nav button[aria-current="page"],.nav button:hover{color:var(--ink);background:var(--card);border-color:var(--ink)}
+  .ptsbadge{border:2px solid var(--ink);color:var(--ink);background:var(--yellow);border-radius:10px;font-weight:850;letter-spacing:0;height:40px;font-size:14px}
+  .snd{border:2px solid var(--ink);color:var(--ink);border-radius:10px;width:40px;height:40px;background:var(--card)}
+  .testbar{background:var(--yellow);color:var(--ink);border:0;font-weight:700}
+
+  .btn{font-size:16px;font-weight:800;letter-spacing:0;text-transform:none;border-radius:12px;min-height:54px;border:2px solid var(--ink);background:var(--card);color:var(--ink)}
+  .btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+  .btn.primary:hover{background:#2e2a22;border-color:#2e2a22}
+  .btn.gold{background:var(--yellow);border-color:var(--ink);color:var(--ink)}
+  .btn.gold:hover{background:#ffc61a;color:var(--ink)}
+  .btn.ghost{background:transparent;border-color:var(--ink)}
+  .btn.wa{background:#1f8f55;border-color:#1f8f55;color:#fff}
+  .btn-link{color:var(--ink);border-bottom:2px solid var(--ink);font-weight:700}
+  .btn-link:hover{border-color:var(--sticker)}
+  .spin{border-color:rgba(20,18,14,.2);border-top-color:var(--ink)}
+  .btn.primary .spin{border-color:rgba(255,255,255,.3);border-top-color:#fff}
+
+  /* boxes: interactive ones get the black outline, information sits on plain white */
+  .panel{background:var(--card);border:2px solid var(--ink);border-radius:16px}
+  .mode,.ccard,.mcar,.brow,.rcar,.weekly,.mcard{background:var(--card);border:2px solid var(--ink);border-radius:14px;color:var(--ink)}
+  .ccard:hover{border-color:var(--sticker)}
+  .fact,.vs div,.hrow,.lead,.step,.daycard,.notify,.band,.livecar,.empty{background:var(--card);border:1.5px solid var(--line);border-radius:12px}
+  .fact small,.vs small{color:var(--dim)}
+  .bits span{background:var(--bg2);color:var(--ink);border:0;border-radius:8px;font-weight:600}
+  .modtag{border-color:var(--sticker);color:var(--sticker);border-radius:6px}
+  .callout{background:#fff4cc;border:2px solid var(--ink);border-radius:14px}
+  .beatline{background:#fff4cc;border:2px solid var(--ink);border-radius:14px}
+  .beatline>b{color:var(--sticker)}
+  .spotoffer{background:var(--card);border:2px dashed var(--ink);border-radius:14px}
+  .hrow.far{background:var(--card)}
+  .hrow.close{background:#fff4cc;border-color:#e0a800}
+  .hrow.win{background:#dcf3e3;border-color:var(--green)}
+  .react{background:var(--card);border-color:var(--line)}
+  .react.on{background:#fff4cc;border-color:var(--ink)}
+  .react.on b{color:var(--ink)}
+  .chips button{background:var(--card);color:var(--mute)}
+  .chips button[aria-pressed="true"]{background:var(--yellow);border-color:var(--ink);color:var(--ink)}
+  .note{background:#dcf3e3;border-color:#9fd6b2}
+  .nb{border-color:var(--ink);color:var(--ink);border-radius:10px}
+  .nb[data-go="upload"]{background:var(--yellow);border-color:var(--ink);color:var(--ink)}
+  .strikes i{color:#cfc7b6} .strikes i.on{color:var(--red)}
+  .mprice{background:var(--sticker);color:#fff;border:0;font-weight:900}
+  .mcar.win{border-color:var(--green);box-shadow:0 0 0 3px rgba(22,128,60,.25)}
+  .mcar.win .mprice{background:var(--green);color:#fff}
+  .mcar.lose{border-color:var(--red)}
+  .mcar.lose .mprice{background:var(--red);color:#fff}
+  .btag{background:var(--sticker);color:#fff;font-weight:900}
+  .btile{background:#fff;box-shadow:0 6px 18px rgba(20,18,14,.18)}
+  .brow.won{border-color:var(--sticker)}
+  .bscore b,.bpts b,.brow.won .bpts b,.mbar .ms b,.spbar b,.streakline b,.titleline b,.totline b,.hdone p b,.mover p b,.spdone b{color:var(--sticker)}
+  .bars div{background:#cfc7b6}
+  .bars div.me{background:var(--sticker)}
+  .sline .dot{background:rgba(20,18,14,.18);box-shadow:none}
+  .sline .pin.you{color:var(--sticker)} .sline .pin.crowd{color:#2b5fd9} .sline .pin.real{color:var(--green)}
+  .up{color:var(--red)} .down{color:#2b5fd9} .good{color:var(--green)}
+
+  /* fields */
+  .in,.nf input,.sheetname input{background:var(--card);border:2px solid var(--ink);border-radius:10px;color:var(--ink)}
+  .in:focus,.nf input:focus{border-color:var(--sticker)}
+  .price{background:var(--card);border:2px solid var(--ink);border-radius:12px}
+  .price:focus-within,.price.kpon{border-color:var(--sticker);box-shadow:0 0 0 3px rgba(255,90,31,.2)}
+  .price span{color:var(--dim)}
+  .price input{color:var(--ink);font-weight:850}
+  .ph{background:var(--card);border:2px dashed var(--line);border-radius:12px}
+  .ring .t{font-weight:850}
+
+  /* bars and sheets that used to be near black */
+  .tabbar{background:rgba(243,239,230,.97);border-top:2px solid var(--ink);backdrop-filter:none}
+  .tabbar button{color:var(--dim)} .tabbar button[aria-current="page"]{color:var(--ink)}
+  .nextbar{background:rgba(243,239,230,.97);border-top:2px solid var(--ink)}
+  @media (min-width:641px){ .nextbar{background:none;border:0} }
+  .toast{background:var(--ink);color:#fff;border:0;border-radius:12px}
+  .sheet{background:rgba(20,18,14,.55)}
+  .sheetcard{background:var(--bg);border:2px solid var(--ink);border-radius:18px 18px 0 0}
+  @media (min-width:641px){ .sheetcard{border-radius:18px} }
+  .sheettabs{border:2px solid var(--ink);border-radius:10px;overflow:hidden}
+  .sheettab{color:var(--ink);font-weight:700;text-transform:none}
+  .sheettab.on{background:var(--ink);color:#fff}
+  .sheetprev{background:var(--bg2)}
+  .sheetx{color:var(--ink)}
+  .dansays p{background:var(--card);border:1.5px solid var(--line);border-radius:12px;font-style:normal}
+  .daycard h3{font-size:17px}
+  footer{color:var(--dim)} footer a{color:var(--mute)}
+
+  /* ---- home: photo with a price sticker, one big button, the other games, your car ---- */
+  .home{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:12px;padding-top:4px}
+  .hbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .hbar .streakline{margin:0;font-size:13.5px}
+  .teaser{border:2px solid var(--ink);border-radius:18px;box-shadow:none;background:var(--bg2)}
+  .teaser .q{display:none}
+  .teaser .over{color:#fff;background:linear-gradient(180deg,transparent 45%,rgba(10,9,7,.82))}
+  .teaser .tag{color:var(--yellow);font-weight:800;text-transform:none;font-size:14px}
+  .teaser .tt{color:#fff;font-weight:850;font-stretch:90%;font-size:24px}
+  .sticker{position:absolute;right:16px;top:16px;width:104px;height:104px;border-radius:50%;background:var(--sticker);color:#fff;display:grid;place-items:center;font-weight:900;font-size:28px;font-stretch:85%;transform:rotate(-12deg);border:3px solid #fff;box-shadow:0 4px 0 rgba(20,18,14,.25)}
+  .teaser.open .sticker{display:none}
+  #playToday{min-height:62px;font-size:19px}
+  .home .modes{margin:0;gap:10px}
+  .home .mode{align-items:center;text-align:center;padding:14px 10px;gap:2px}
+  .home .mode b{margin:0;font-size:16px;font-weight:800}
+  .home .mode small{color:var(--dim);font-size:12.5px}
+  .home .mode:hover{border-color:var(--sticker)}
+  .home .stats{margin:2px 0 0;justify-content:center}
+  .home .livecar{margin:0}
+  .hlinks{display:flex;gap:22px;justify-content:center;flex-wrap:wrap}
+  .hlinks .btn-link{margin-top:2px}
+  #s-home h2.sec{max-width:1080px}
+  .brand span{white-space:nowrap}
+  .nb,.nextbar small,.pcount{text-transform:none;letter-spacing:0;font-weight:700}
+  .nb{font-size:13px}
+  @media (max-width:640px){ .brand span{font-size:1.02rem} .brand .tag{width:34px;height:34px} .ptsbadge{height:36px;padding:0 8px;font-size:13px} .snd{width:36px;height:36px} }
+  @media (max-width:640px){ .sticker{width:84px;height:84px;font-size:23px;right:12px;top:12px} .teaser .tt{font-size:20px} .home{gap:10px} }
+
+  /* ---- our own number pad on phones: the phone keyboard never opens, so the car stays in view ---- */
+  .kpn{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 6px}
+  .kpn button{border:0;background:var(--bg2);border-radius:9px;font:800 14px var(--font);color:var(--ink);padding:9px 0;cursor:pointer}
+  .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 8px}
+  .kp button{border:1.5px solid var(--line);background:var(--card);border-radius:10px;font:800 22px var(--font);color:var(--ink);height:clamp(38px,5dvh,50px);cursor:pointer;-webkit-user-select:none;user-select:none}
+  .kp button.k0{font-size:18px}
+  .kp button:active,.kpn button:active{background:var(--yellow);transform:scale(.97)}
+  .price input[readonly]{cursor:pointer;caret-color:transparent}
+  body.touch #pHint,body.touch #hLeft{display:none}
+  @media (max-width:640px){
+    body.touch #s-play .gal{height:clamp(130px,calc(100dvh - 610px),240px)}
+    body.touch #s-play .timerrow{display:none}
+    body.touch #gal .ring{position:absolute;left:10px;top:10px;width:50px;height:50px;background:var(--card);border-radius:50%;border:2px solid var(--ink)}
+    body.touch #gal .ring svg{width:46px;height:46px}
+    body.touch #gal .ring .t{font-size:17px}
+    body.touch #s-play .timerrow{margin:0 0 6px}
+    body.touch #s-play .ring,body.touch #s-play .ring svg{width:46px;height:46px}
+    body.touch #s-play .ring .t{font-size:17px}
+    body.touch #s-play #pAskSub{display:none}
+    body.touch #s-play #lockIn{margin-top:2px;min-height:52px}
+    body.touch #s-play .modq{margin:6px 2px 4px}
+    body.touch #s-play .fact:nth-child(n+4){display:none}
+    body.touch #s-play .cartitle{font-size:19px}
+    body.touch #s-play .carsub{margin:0 0 6px}
+    body.touch #s-play .panel{padding:8px 2px 10px}
+    body.touch #s-play .bits{margin-bottom:6px}
+  }
 </style>
 </head>
 <body>
 <header class="top">
   <a class="brand" href="/" data-go="home" aria-label="What's The Price? by Dan Sells"><svg class="tag" viewBox="0 0 48 48" fill="none" aria-hidden="true"><g transform="rotate(-16 26 26)">
-    <path d="M18 13.5h20.5a3 3 0 0 1 3 3v19a3 3 0 0 1-3 3H18L8.2 26 18 13.5Z" stroke="#d6b46a" stroke-width="2" stroke-linejoin="round"/>
-    <circle cx="15.6" cy="26" r="2.1" stroke="#d6b46a" stroke-width="1.8"/>
-    <path d="M26.2 22.4c.3-2.3 2.1-3.7 4.4-3.7 2.5 0 4.3 1.6 4.3 3.8 0 1.9-1.1 2.8-2.4 3.6-1.2.8-1.8 1.4-1.8 3v.6" stroke="#ece9e1" stroke-width="2.1" stroke-linecap="round"/>
-    <circle cx="30.7" cy="33.2" r="1.35" fill="#ece9e1"/>
+    <path d="M18 13.5h20.5a3 3 0 0 1 3 3v19a3 3 0 0 1-3 3H18L8.2 26 18 13.5Z" stroke="#14120e" stroke-width="2.4" stroke-linejoin="round" fill="#ff5a1f"/>
+    <circle cx="15.6" cy="26" r="2.1" stroke="#14120e" fill="#f3efe6" stroke-width="1.8"/>
+    <path d="M26.2 22.4c.3-2.3 2.1-3.7 4.4-3.7 2.5 0 4.3 1.6 4.3 3.8 0 1.9-1.1 2.8-2.4 3.6-1.2.8-1.8 1.4-1.8 3v.6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="30.7" cy="33.2" r="1.5" fill="#fff"/>
   </g>
-  <path d="M10.6 22.6c-3.4-2.8-5-7.4-3.2-11.6 1-2.3 3-3.7 5.4-4.4" stroke="#b9b5ab" stroke-width="1.4" stroke-linecap="round"/>
+  <path d="M10.6 22.6c-3.4-2.8-5-7.4-3.2-11.6 1-2.3 3-3.7 5.4-4.4" stroke="#14120e" stroke-width="1.6" stroke-linecap="round"/>
 </svg><span>What's The Price?<small>Dan Sells</small></span></a>
   <div class="topr">
   <nav class="nav" aria-label="What's The Price?">
@@ -580,40 +746,31 @@
 <main id="app">
   <!-- HOME -->
   <section class="screen" id="s-home" hidden>
-    <div class="hero">
-      <div>
-        <span class="eyebrow">Daily car challenge <span id="dayNo" class="num"></span></span>
-        <h1>Your turn to be <em>put on the spot.</em></h1>
-        <p class="lede">People ask me what their car is worth while I'm stood outside, and of course I say I need to do some research. They expect me to know on the spot.</p>
-        <p class="lede">So now it's your turn. Guess the retail value of these cars, the price they'd sell for at a dealership. You get <b>30 seconds</b>, then you're told the answer.</p>
-        <p class="sig"><img src="dan.jpg" alt="" width="40" height="40"><span><b>Dan</b>BMW Sales Executive</span></p>
-        <div class="ctas">
-          <button class="btn primary" type="button" id="playToday">Let's get started <span aria-hidden="true">&rarr;</span></button>
-          <button class="btn" type="button" data-go="upload">Put my car up</button>
-        </div>
-        <p class="streakline" id="streakLine" hidden></p>
-        <div class="modes">
-          <button class="mode" type="button" data-go="more"><span class="mi" aria-hidden="true">&#x1F525;</span><b>Which costs more?</b><small id="modeMoreSub">Tap the dearer car. 3 strikes and you're out.</small></button>
-          <button class="mode" type="button" data-go="hilo"><span class="mi" aria-hidden="true">&#x2B06;&#xFE0F;&#x2B07;&#xFE0F;</span><b>Higher or Lower</b><small id="modeHiloSub">Today's car. Six guesses, higher or lower.</small></button>
-        </div>
-        <div class="stats" id="myStats"></div>
-        <div class="livecar" id="liveCar" hidden></div>
-        <button class="btn-link" type="button" data-challenge>Can you beat my score? Challenge a mate &rarr;</button>
-        <button class="btn-link" type="button" id="spotLink" hidden>Bonus round: spot the 5 differences &rarr;</button>
-      </div>
+    <!-- Dan, 21 Dec 2026: "less text and just have the easy buttons to get started". Forecourt
+         sticker look (option A): paper white, a windscreen price sticker, black and yellow buttons. -->
+    <div class="home">
+      <div class="hbar"><span class="eyebrow">Daily car <span id="dayNo" class="num"></span></span><p class="streakline" id="streakLine" hidden></p></div>
       <div class="teaser" id="teaser" role="button" tabindex="0" aria-label="Play today's car">
         <img id="teaserImg" alt="">
         <div class="q">?</div>
+        <div class="sticker" aria-hidden="true">&pound;???</div>
         <div class="over">
           <div class="tag" id="teaserTag">Today's car</div>
           <div class="tt" id="teaserTitle">Loading&hellip;</div>
         </div>
       </div>
-    </div>
-    <div class="steps">
-      <div class="step"><i>1</i><b>See the car</b><span>Real photos, the year, the mileage and the best bits of the spec.</span></div>
-      <div class="step"><i>2</i><b>30 seconds on the clock</b><span>The timer starts the moment the car appears. Type the price you think it sells for. The public's cars give you longer.</span></div>
-      <div class="step"><i>3</i><b>The answer</b><span>See how close you were, and how you did against everyone else who played.</span></div>
+      <button class="btn primary block" type="button" id="playToday">Play today's car</button>
+      <div class="modes">
+        <button class="mode" type="button" data-go="hilo"><b>Higher or lower</b><small id="modeHiloSub">Six guesses</small></button>
+        <button class="mode" type="button" data-go="more"><b>Which costs more?</b><small id="modeMoreSub">3 strikes</small></button>
+      </div>
+      <button class="btn gold block" type="button" data-go="upload">Put my car up</button>
+      <div class="stats" id="myStats"></div>
+      <div class="livecar" id="liveCar" hidden></div>
+      <div class="hlinks">
+        <button class="btn-link" type="button" data-challenge>Challenge a mate</button>
+        <button class="btn-link" type="button" id="spotLink" hidden>Bonus: spot the difference</button>
+      </div>
     </div>
     <div class="weekly" id="weekly" hidden>
       <div class="wimg"><img id="wkImg" alt=""><b aria-hidden="true">?</b></div>
@@ -624,20 +781,13 @@
         <button class="btn primary" type="button" id="wkGo">Let's get started</button>
       </div>
     </div>
-    <div class="band">
-      <div>
-        <h2>Test the waters with your own car</h2>
-        <p>Put your car up, set what you think it's worth (be realistic!), and let the public guess. A chance to see what people might actually pay for it.</p>
-      </div>
-      <button class="btn gold" type="button" data-go="upload">Put my car up</button>
-    </div>
     <h2 class="sec">Cars to price</h2>
     <div class="grid" id="homeCrowd"></div>
     <div style="margin-top:14px"><button class="btn ghost" type="button" data-go="crowd">See them all</button></div>
     <form class="notify" novalidate>
       <div>
-        <h2>A weekly catch up</h2>
-        <p>A new car every day, with three extra on Mondays, plus the public's cars as they go live. One email a week, on Monday, so you can catch up.</p>
+        <h2>New cars, once a week</h2>
+        <p>One email on Mondays. That's it.</p>
       </div>
       <div class="nf">
         <input type="email" name="email" placeholder="Your email address" autocomplete="email" maxlength="100" required aria-label="Your email address">
@@ -688,8 +838,8 @@
         <div class="timerrow">
           <div class="ring" id="ring">
             <svg width="74" height="74" viewBox="0 0 74 74" aria-hidden="true">
-              <circle cx="37" cy="37" r="32" fill="none" stroke="#1f2c3d" stroke-width="7"/>
-              <circle id="ringArc" cx="37" cy="37" r="32" fill="none" stroke="#3b8bff" stroke-width="7" stroke-linecap="round" stroke-dasharray="201.06" stroke-dashoffset="0"/>
+              <circle cx="37" cy="37" r="32" fill="none" stroke="#e3dccd" stroke-width="7"/>
+              <circle id="ringArc" cx="37" cy="37" r="32" fill="none" stroke="#14120e" stroke-width="7" stroke-linecap="round" stroke-dasharray="201.06" stroke-dashoffset="0"/>
             </svg>
             <div class="t num" id="ringT"></div>
           </div>
@@ -836,8 +986,8 @@
     <div class="grid" id="stockGrid" style="margin-top:14px"></div>
     <form class="notify" novalidate>
       <div>
-        <h2>A weekly catch up</h2>
-        <p>A new car every day, with three extra on Mondays, plus the public's cars as they go live. One email a week, on Monday, so you can catch up.</p>
+        <h2>New cars, once a week</h2>
+        <p>One email on Mondays. That's it.</p>
       </div>
       <div class="nf">
         <input type="email" name="email" placeholder="Your email address" autocomplete="email" maxlength="100" required aria-label="Your email address">

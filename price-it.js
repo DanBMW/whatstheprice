@@ -120,6 +120,47 @@ function moneyInput(inp) {
   inp.addEventListener('input', () => { const n = digits(inp.value); inp.value = n ? n.toLocaleString('en-GB') : ''; });
 }
 
+/* ---- our own number pad on phones (Dan, 21 Dec 2026: "when guessing the price can we make it
+   better, without the keyboard going over half the screen immediately?"). On a touch screen the
+   price boxes are read-only, so the phone keyboard never opens, and a pad sits under them: 0-9,
+   000 for the thousands, delete, and nudges of 250 and 1,000. On a computer you type as before. */
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+if (TOUCH) document.body.classList.add('touch');
+function keypad(inputs, before) {
+  if (!TOUCH) return;
+  let target = inputs[0];
+  const live = () => inputs.filter((i) => i.offsetParent !== null);
+  const pick = (inp) => { target = inp; inputs.forEach((i) => i.closest('.price').classList.toggle('kpon', i === inp)); };
+  const cur = () => (live().includes(target) ? target : live()[0] || inputs[0]);
+  const put = (inp, n) => { n = Math.max(0, Math.min(9999999, Math.round(n))); inp.value = n ? n.toLocaleString('en-GB') : ''; pick(inp); };
+  const buzz = () => { try { navigator.vibrate && navigator.vibrate(8); } catch (e) {} };
+  inputs.forEach((inp) => {
+    inp.readOnly = true; inp.setAttribute('inputmode', 'none');
+    inp.addEventListener('focus', () => pick(inp));
+    inp.addEventListener('click', () => pick(inp));
+  });
+  const nud = el('div', 'kpn');
+  [[-1000, '\u2212\u00a31k'], [-250, '\u2212\u00a3250'], [250, '+\u00a3250'], [1000, '+\u00a31k']].forEach(([d, t]) => {
+    const b = el('button', null, t); b.type = 'button';
+    b.onclick = () => { const i = cur(); put(i, digits(i.value) + d); buzz(); };
+    nud.appendChild(b);
+  });
+  const pad = el('div', 'kp');
+  ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', 'del'].forEach((k) => {
+    const b = el('button', k === '000' ? 'k0' : null, k === 'del' ? '\u232b' : k); b.type = 'button';
+    if (k === 'del') b.setAttribute('aria-label', 'Delete');
+    b.onclick = () => {
+      const i = cur(); let v = String(digits(i.value) || '');
+      if (k === 'del') v = v.slice(0, -1);
+      else if (v || k !== '000' && k !== '0') v = (v + k).slice(0, 7);
+      put(i, Number(v) || 0); buzz();
+    };
+    pad.appendChild(b);
+  });
+  before.parentNode.insertBefore(nud, before);
+  before.parentNode.insertBefore(pad, before);
+}
+
 /* ---------------- Firebase (optional: the stock game works without it) ---------------- */
 let app = null, db = null, uid = null, offset = 0, fbReady = null;
 function fb() {
@@ -817,7 +858,7 @@ async function home() {
     /* nothing about the car until they start: the model is the first clue */
     $('teaserTitle').textContent = played ? DAILY.year + ' ' + DAILY.title : 'Mystery car';
     $('teaser').classList.toggle('open', !!played);
-    $('playToday').textContent = played ? "See today's result" : "Let's get started \u2192";
+    $('playToday').textContent = played ? "See today's result" : "Play today's car";
   } else {
     $('teaserTitle').textContent = 'The forecourt is restocking. Try the crowd\u2019s cars.';
   }
@@ -990,7 +1031,7 @@ function tick() {
   if (secs !== CUR.lastSec) { if (CUR.lastSec != null && secs <= 5 && secs > 0) SFX.tick(secs); CUR.lastSec = secs; }
   $('ringT').textContent = secs;
   $('ringArc').style.strokeDashoffset = String(201.06 * (1 - frac));
-  $('ringArc').style.stroke = left < 10000 ? '#d9715b' : left < 20000 && CUR.secs > 30 ? '#d6b46a' : '#5b8ac9';
+  $('ringArc').style.stroke = left < 10000 ? '#c62d1f' : left < 20000 && CUR.secs > 30 ? '#e08a00' : '#14120e';
   $('ring').classList.toggle('warn', left < 10000);
   if (left <= 0) { SFX.buzz(); submit(true); return; }
   timer = requestAnimationFrame(tick);
@@ -1014,6 +1055,9 @@ function gallery(images) {
 }
 
 moneyInput($('guess')); moneyInput($('modGuess'));
+keypad([$('guess'), $('modGuess')], $('pHint'));
+/* on a phone the countdown sits on the photo, so the pad and Lock it in fit on one screen */
+if (TOUCH && window.innerWidth <= 640) $('gal').appendChild($('ring'));
 $('guess').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && CUR && CUR.car.mods && !digits($('modGuess').value)) { e.preventDefault(); $('modGuess').focus(); }
 });
@@ -1595,6 +1639,7 @@ $('hForm').addEventListener('submit', (e) => {
   else { SFX.result(band === 'close' ? 2 : 1, true); hiloLeft(car); $('hGuess').focus(); }
 });
 moneyInput($('hGuess'));
+keypad([$('hGuess')], $('hLeft'));
 $('hdShare').onclick = async () => {
   const car = HILO, s = hiloState(); if (!car || !s) return;
   const text = 'What\u2019s The Price? Higher or Lower #' + dayNo(ukDate()) + ' \u2b06\ufe0f\u2b07\ufe0f\n' + hiloGrid(car) + ' ' + (s.win ? s.g.length : 'X') + '/' + HILO_TRIES + '\nCan you do better?';
@@ -1607,8 +1652,8 @@ $('hdNext').onclick = () => nextCar(null);
 /* home: the two extra ways to play */
 function drawModes() {
   const st = store.get('piMore', { best: 0 }), h = hiloState(), today = h && h.date === ukDate();
-  $('modeMoreSub').textContent = st.best ? 'Your best: ' + st.best + ' right' : 'Tap the dearer car. 3 strikes and you\u2019re out.';
-  $('modeHiloSub').textContent = today && h.done ? (h.win ? 'Done today \u2705 Got it in ' + h.g.length : 'Done today. New car in ' + leftText(untilTomorrow())) : 'Today\u2019s car. Six guesses, higher or lower.';
+  $('modeMoreSub').textContent = st.best ? 'Your best: ' + st.best + ' right' : '3 strikes and you\u2019re out';
+  $('modeHiloSub').textContent = today && h.done ? (h.win ? 'Done today \u2705 Got it in ' + h.g.length : 'Done today. New car in ' + leftText(untilTomorrow())) : 'Six guesses';
 }
 
 /* ================= Reactions on people's cars (Dan, 21 December) =================
