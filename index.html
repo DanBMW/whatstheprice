@@ -705,11 +705,26 @@
 .follow a{display:inline-flex;align-items:center;gap:6px;background:var(--ink,#14120e);color:#fff;text-decoration:none;font-weight:800;font-size:14px;padding:10px 14px;border-radius:999px;white-space:nowrap}
 .follow a.tt{background:#fff;color:var(--ink,#14120e);border:2px solid var(--ink,#14120e);padding:8px 12px}
 .follow a svg{width:16px;height:16px}
-.social:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.social:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .social .hint{grid-column:1/-1;margin:-2px 0 0;font-size:12.5px;color:var(--mute,#6f695d)}
 .social .at{display:flex;align-items:center;gap:4px}
 .social .at b{font-weight:800;color:var(--mute,#6f695d)}
-.social .at input{flex:1;min-width:0}
+.social .at input{flex:1;min-width:0;width:100%}
+/* upload form price boxes: keep the £ beside the number (the label span rule was stacking it) */
+.f .price{display:flex !important;align-items:center;gap:6px;width:100%;max-width:100%;box-sizing:border-box}
+.f .price > span{display:inline !important;width:auto;margin:0}
+.f .price input{flex:1;min-width:0;width:100%}
+.form > *,.upmore,.upmore > .form > *{min-width:0}
+.f .in{max-width:100%}
+/* the "Want to tell us more?" drop down on the upload form */
+.upmore{border:2px solid var(--ink,#14120e);border-radius:12px;background:var(--card,#fffdf8);padding:0}
+.upmore summary{list-style:none;cursor:pointer;padding:14px 46px 14px 16px;position:relative;display:block}
+.upmore summary::-webkit-details-marker{display:none}
+.upmore summary b{display:block;font-size:17px;font-weight:850}
+.upmore summary span{display:block;font-size:13px;color:var(--mute,#6f695d);margin-top:2px}
+.upmore summary::after{content:'+';position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:28px;font-weight:700;line-height:1}
+.upmore[open] summary::after{content:'\2212'}
+.upmore > .form{padding:4px 16px 16px}
 @media (max-width:640px){ .sticker{width:84px;height:84px;font-size:23px;right:12px;top:12px} .teaser .tt{font-size:20px} .home{gap:10px} }
 
   /* ---- our own number pad on phones: the phone keyboard never opens, so the car stays in view ---- */
@@ -1040,8 +1055,7 @@
     <!-- Dan's words, 20 December. whatstheprice.co.uk/mycar comes straight here. -->
     <h1 style="font-size:clamp(30px,5vw,46px)">Want to test the waters? <em>Let the public tell you what they'd pay for your car.</em></h1>
     <p class="lede">It could be fun. Be prepared, you may be sad, or you may even get a chance to sell it&hellip; <span aria-hidden="true">&#128517;</span> Obviously there's no obligation to sell, but upload a photo now, blur the plates and let the fun begin!</p>
-    <p class="lede">The day after it goes live, I'll email you the results: how many people guessed and what the crowd reckons it's worth.</p>
-    <div class="note" style="margin:14px 0 18px"><b>Your number plate is blurred automatically.</b> You'll see it on each photo before anything is sent, and you can add a blur anywhere else too. I check every car myself before it goes live.</div>
+    <div class="note" style="margin:14px 0 18px"><b>Your number plate is blurred automatically</b>, and I check every car before it goes live.</div>
     <form id="upForm" class="form" novalidate>
       <div class="full">
         <label class="f"><span>Photos <em>(1 to 4: front three quarter first works best, then side, back, inside)</em></span></label>
@@ -1057,35 +1071,41 @@
       <label class="f"><span>Model</span><input class="in" id="uModel" maxlength="60" placeholder="e.g. 320d M Sport Touring" required></label>
       <label class="f"><span>Year</span><input class="in" id="uYear" inputmode="numeric" maxlength="4" placeholder="e.g. 2019" required></label>
       <label class="f"><span>Mileage</span><input class="in" id="uMiles" inputmode="numeric" maxlength="7" placeholder="e.g. 48,000" required></label>
-      <label class="f"><span>Fuel <em>(optional)</em></span><select class="in" id="uFuel"><option value="">Choose</option><option>Petrol</option><option>Diesel</option><option>Hybrid</option><option>Plug-in hybrid</option><option>Electric</option></select></label>
-      <label class="f"><span>Gearbox <em>(optional)</em></span><select class="in" id="uGear"><option value="">Choose</option><option>Automatic</option><option>Manual</option></select></label>
-      <label class="f"><span>Colour <em>(optional)</em></span><input class="in" id="uColour" maxlength="30" placeholder="e.g. Portimao Blue"></label>
       <label class="f"><span>What do you think it's worth? <em>(be realistic)</em></span><span class="price" style="padding:2px 12px"><span style="font-size:22px">&pound;</span><input id="uOwner" inputmode="numeric" maxlength="9" placeholder="Your price" style="font-size:22px"></span></label>
-      <div class="full mods">
-        <label class="check"><input type="checkbox" id="uModded"> <span><b>Is it modified?</b> Tell us what's been spent and people will guess that too.</span></label>
-        <div class="form" id="modFields" hidden style="margin-top:12px">
-          <label class="f"><span>Roughly spent on mods</span><span class="price" style="padding:2px 12px"><span style="font-size:22px">&pound;</span><input id="uMods" inputmode="numeric" maxlength="9" placeholder="e.g. 4,500" style="font-size:22px"></span></label>
-          <label class="f"><span>The mods</span><input class="in" id="uModList" maxlength="300" placeholder="e.g. Remap, coilovers, 19&quot; forged wheels, wrap"></label>
+      <!-- Dan, 21 Dec: "only show the necessary bits, with a drop down" so the first look is less daunting -->
+      <details class="full upmore" id="upMore">
+        <summary><b>Want to tell us more?</b><span>Mods, spec, your Instagram, results by email, a real offer. All optional.</span></summary>
+        <div class="form">
+        <label class="f"><span>Fuel <em>(optional)</em></span><select class="in" id="uFuel"><option value="">Choose</option><option>Petrol</option><option>Diesel</option><option>Hybrid</option><option>Plug-in hybrid</option><option>Electric</option></select></label>
+        <label class="f"><span>Gearbox <em>(optional)</em></span><select class="in" id="uGear"><option value="">Choose</option><option>Automatic</option><option>Manual</option></select></label>
+        <label class="f"><span>Colour <em>(optional)</em></span><input class="in" id="uColour" maxlength="30" placeholder="e.g. Portimao Blue"></label>
+        <div class="full mods">
+          <label class="check"><input type="checkbox" id="uModded"> <span><b>Is it modified?</b> Tell us what's been spent and people will guess that too.</span></label>
+          <div class="form" id="modFields" hidden style="margin-top:12px">
+            <label class="f"><span>Roughly spent on mods</span><span class="price" style="padding:2px 12px"><span style="font-size:22px">&pound;</span><input id="uMods" inputmode="numeric" maxlength="9" placeholder="e.g. 4,500" style="font-size:22px"></span></label>
+            <label class="f"><span>The mods</span><input class="in" id="uModList" maxlength="300" placeholder="e.g. Remap, coilovers, 19&quot; forged wheels, wrap"></label>
+          </div>
         </div>
-      </div>
-      <div class="full">
-        <label class="f"><span>The best bits <em>(optional: tap any that apply, or add your own)</em></span></label>
-        <div class="chips" id="specChips"></div>
-        <input class="in" id="uSpec" maxlength="160" placeholder="Anything else worth shouting about? Full service history, new tyres..." style="margin-top:10px">
-      </div>
-      <div class="full social" id="uSocial">
-        <label class="f"><span>Your Instagram <em>(optional)</em></span><span class="at"><b>@</b><input class="in" id="uIg" maxlength="31" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourhandle"></span></label>
-        <label class="f"><span>Your TikTok <em>(optional)</em></span><span class="at"><b>@</b><input class="in" id="uTt" maxlength="25" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourhandle"></span></label>
-        <p class="hint"><b>Privacy:</b> both are optional. If you add one, it is shown publicly with your car once approved, with a Follow button, so only add an account you're happy for anyone to see. Leave them empty to stay anonymous. Want it taken off later? Just ask and it's removed. <a href="https://dan-sells.co.uk/privacy.html" target="_blank" rel="noopener">Privacy</a></p>
-      </div>
-      <label class="f full"><span>Your email <em>(optional: I'll tell you when it's live, then send your results the day after. Used for nothing else)</em></span><input class="in" id="uEmail" type="email" inputmode="email" autocomplete="email" maxlength="100" placeholder="you@example.com"></label>
-      <div class="full lead">
-        <label class="check"><input type="checkbox" id="uOffer"> <span><b>Want a real offer too?</b> I'll give you a genuine part exchange price, no obligation.</span></label>
-        <div class="form" id="offerFields" hidden style="margin-top:12px">
-          <label class="f"><span>First name</span><input class="in" id="uName" maxlength="60" autocomplete="given-name"></label>
-          <label class="f"><span>Mobile</span><input class="in" id="uPhone" inputmode="tel" maxlength="20" autocomplete="tel"></label>
+        <div class="full">
+          <label class="f"><span>The best bits <em>(optional: tap any that apply, or add your own)</em></span></label>
+          <div class="chips" id="specChips"></div>
+          <input class="in" id="uSpec" maxlength="160" placeholder="Anything else worth shouting about? Full service history, new tyres..." style="margin-top:10px">
         </div>
-      </div>
+        <div class="full social" id="uSocial">
+          <label class="f"><span>Your Instagram <em>(optional)</em></span><span class="at"><b>@</b><input class="in" id="uIg" maxlength="31" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourhandle"></span></label>
+          <label class="f"><span>Your TikTok <em>(optional)</em></span><span class="at"><b>@</b><input class="in" id="uTt" maxlength="25" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourhandle"></span></label>
+          <p class="hint"><b>Privacy:</b> both are optional. If you add one, it is shown publicly with your car once approved, with a Follow button, so only add an account you're happy for anyone to see. Leave them empty to stay anonymous. Want it taken off later? Just ask and it's removed. <a href="https://dan-sells.co.uk/privacy.html" target="_blank" rel="noopener">Privacy</a></p>
+        </div>
+        <label class="f full"><span>Your email <em>(optional: I'll tell you when it's live, then send your results the day after. Used for nothing else)</em></span><input class="in" id="uEmail" type="email" inputmode="email" autocomplete="email" maxlength="100" placeholder="you@example.com"></label>
+        <div class="full lead">
+          <label class="check"><input type="checkbox" id="uOffer"> <span><b>Want a real offer too?</b> I'll give you a genuine part exchange price, no obligation.</span></label>
+          <div class="form" id="offerFields" hidden style="margin-top:12px">
+            <label class="f"><span>First name</span><input class="in" id="uName" maxlength="60" autocomplete="given-name"></label>
+            <label class="f"><span>Mobile</span><input class="in" id="uPhone" inputmode="tel" maxlength="20" autocomplete="tel"></label>
+          </div>
+        </div>
+        </div>
+      </details>
       <!-- bots fill every box; people never see this one -->
       <label class="hp" aria-hidden="true">Website <input id="uWebsite" tabindex="-1" autocomplete="off"></label>
       <label class="check full"><input type="checkbox" id="uConsent"> <span>It's my car (or I have the owner's permission), and I'm happy for these photos and details to be shown publicly once approved. <a href="https://dan-sells.co.uk/privacy.html" target="_blank" rel="noopener">Privacy</a></span></label>

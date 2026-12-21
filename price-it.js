@@ -1929,12 +1929,12 @@ $('upForm').addEventListener('submit', async (e) => {
   if (year < 1950 || year > thisYear + 1) return (err.textContent = 'Check the year, it should look like 2019.');
   if (!$('uMiles').value.trim() || mileage > 999999) return (err.textContent = 'Add the mileage.');
   if (owner && (owner < 100 || owner > 5000000)) return (err.textContent = 'Your price looks off. Be realistic!');
-  if ($('uModded').checked && (!mods || mods > 2000000)) return (err.textContent = 'Roughly how much has gone on the mods?');
+  if ($('uModded').checked && (!mods || mods > 2000000)) return ($('upMore').open = true, err.textContent = 'Roughly how much has gone on the mods?');
   const offer = $('uOffer').checked, name = $('uName').value.trim(), phone = $('uPhone').value.trim();
-  if (offer && (!name || !/^[0-9 +()]{7,20}$/.test(phone))) return (err.textContent = 'For a real offer I need your first name and a mobile number.');
+  if (offer && (!name || !/^[0-9 +()]{7,20}$/.test(phone))) return ($('upMore').open = true, err.textContent = 'For a real offer I need your first name and a mobile number.');
   const ig = $('uIg').value.trim().replace(/^@/, ''), tt = $('uTt').value.trim().replace(/^@/, '');
-  if (ig && !handle(ig, 30)) return (err.textContent = 'Check your Instagram handle: letters, numbers, dots and underscores only.');
-  if (tt && (tt.length < 2 || !handle(tt, 24))) return (err.textContent = 'Check your TikTok handle: letters, numbers, dots and underscores only.');
+  if (ig && !handle(ig, 30)) return ($('upMore').open = true, err.textContent = 'Check your Instagram handle: letters, numbers, dots and underscores only.');
+  if (tt && (tt.length < 2 || !handle(tt, 24))) return ($('upMore').open = true, err.textContent = 'Check your TikTok handle: letters, numbers, dots and underscores only.');
   if (!$('uConsent').checked) return (err.textContent = 'Tick the box to confirm it\u2019s your car and you\u2019re happy for it to be shown.');
 
   const btn = $('upSend'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Sending';
@@ -1953,7 +1953,7 @@ $('upForm').addEventListener('submit', async (e) => {
     SENT_ID = key; resetLiveForm(); show('sent'); return;
   }
   const email = $('uEmail').value.trim();
-  if (email && (!/^[^@ ]+@[^@ ]+\.[^@ ]+$/.test(email) || email.length > 100)) { err.textContent = 'That email address doesn\u2019t look right. Fix it or leave it empty.'; btn.disabled = false; btn.textContent = 'Send it for approval'; return; }
+  if (email && (!/^[^@ ]+@[^@ ]+\.[^@ ]+$/.test(email) || email.length > 100)) { $('upMore').open = true; err.textContent = 'That email address doesn\u2019t look right. Fix it or leave it empty.'; btn.disabled = false; btn.textContent = 'Send it for approval'; return; }
   try {
     if (!(await fb())) throw new Error('offline');
     const id = push(ref(db, 'pi/pending')).key;
