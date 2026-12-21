@@ -716,6 +716,9 @@
 .f .price input{flex:1;min-width:0;width:100%}
 .form > *,.upmore,.upmore > .form > *{min-width:0}
 .f .in{max-width:100%}
+.modhide{margin-top:2px;font-size:14px}
+.modsay{margin:10px 0 0;padding:12px 14px;border:2px solid var(--ink,#14120e);border-radius:12px;background:#fff4cc;font-weight:800;font-size:17px}
+.modsay small{display:block;font-weight:600;font-size:12.5px;color:var(--mute,#6f695d);margin-bottom:2px}
 /* the "Want to tell us more?" drop down on the upload form */
 .upmore{border:2px solid var(--ink,#14120e);border-radius:12px;background:var(--card,#fffdf8);padding:0}
 .upmore summary{list-style:none;cursor:pointer;padding:14px 46px 14px 16px;position:relative;display:block}
@@ -1072,20 +1075,22 @@
       <label class="f"><span>Year</span><input class="in" id="uYear" inputmode="numeric" maxlength="4" placeholder="e.g. 2019" required></label>
       <label class="f"><span>Mileage</span><input class="in" id="uMiles" inputmode="numeric" maxlength="7" placeholder="e.g. 48,000" required></label>
       <label class="f"><span>What do you think it's worth? <em>(be realistic)</em></span><span class="price" style="padding:2px 12px"><span style="font-size:22px">&pound;</span><input id="uOwner" inputmode="numeric" maxlength="9" placeholder="Your price" style="font-size:22px"></span></label>
+      <!-- Dan, 21 Dec: "Is it modified should live outside of the drop down" -->
+      <div class="full mods">
+        <label class="check"><input type="checkbox" id="uModded"> <span><b>Is it modified?</b> Tell us what's been spent and people will guess that too.</span></label>
+        <div class="form" id="modFields" hidden style="margin-top:12px">
+          <label class="f"><span>Roughly spent on mods</span><span class="price" style="padding:2px 12px"><span style="font-size:22px">&pound;</span><input id="uMods" inputmode="numeric" maxlength="9" placeholder="e.g. 4,500" style="font-size:22px"></span></label>
+          <label class="f"><span>The mods</span><input class="in" id="uModList" maxlength="300" placeholder="e.g. Remap, coilovers, 19&quot; forged wheels, wrap"></label>
+          <label class="check full modhide" id="modHideRow" hidden><input type="checkbox" id="uModsHide"> <span><b>Keep my exact figure private</b> People still guess it, but instead of the number they get a hint like "Pretty close!" or "I wish it was that little".</span></label>
+        </div>
+      </div>
       <!-- Dan, 21 Dec: "only show the necessary bits, with a drop down" so the first look is less daunting -->
       <details class="full upmore" id="upMore">
-        <summary><b>Want to tell us more?</b><span>Mods, spec, your Instagram, results by email, a real offer. All optional.</span></summary>
+        <summary><b>Want to tell us more?</b><span>Spec, your Instagram, results by email, a real offer. All optional.</span></summary>
         <div class="form">
         <label class="f"><span>Fuel <em>(optional)</em></span><select class="in" id="uFuel"><option value="">Choose</option><option>Petrol</option><option>Diesel</option><option>Hybrid</option><option>Plug-in hybrid</option><option>Electric</option></select></label>
         <label class="f"><span>Gearbox <em>(optional)</em></span><select class="in" id="uGear"><option value="">Choose</option><option>Automatic</option><option>Manual</option></select></label>
         <label class="f"><span>Colour <em>(optional)</em></span><input class="in" id="uColour" maxlength="30" placeholder="e.g. Portimao Blue"></label>
-        <div class="full mods">
-          <label class="check"><input type="checkbox" id="uModded"> <span><b>Is it modified?</b> Tell us what's been spent and people will guess that too.</span></label>
-          <div class="form" id="modFields" hidden style="margin-top:12px">
-            <label class="f"><span>Roughly spent on mods</span><span class="price" style="padding:2px 12px"><span style="font-size:22px">&pound;</span><input id="uMods" inputmode="numeric" maxlength="9" placeholder="e.g. 4,500" style="font-size:22px"></span></label>
-            <label class="f"><span>The mods</span><input class="in" id="uModList" maxlength="300" placeholder="e.g. Remap, coilovers, 19&quot; forged wheels, wrap"></label>
-          </div>
-        </div>
         <div class="full">
           <label class="f"><span>The best bits <em>(optional: tap any that apply, or add your own)</em></span></label>
           <div class="chips" id="specChips"></div>

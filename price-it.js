@@ -208,6 +208,21 @@ async function todaysCar() {
 }
 
 /* ---------------- crowd cars ---------------- */
+/* owners who keep their mods figure private (Dan, 21 Dec): players still guess it, but see a
+   hint instead of the number. The public card only holds a rounded figure (price-it-admin.html
+   and price-it-approve.mjs round it), so the exact spend is never in what browsers download. */
+function modsSay(guess, actual, seed) {
+  if (!guess) return 'You ran out of time on that one. They\u2019re keeping it quiet anyway \ud83e\udd2b';
+  const r = guess / actual;
+  const pick = (a) => a[Math.abs(Math.round(seed * 7 + guess)) % a.length];
+  if (r >= 0.9 && r <= 1.1) return pick(['Pretty close! \ud83d\udc40', 'Scary close. Have you seen the receipts? \ud83d\ude33', 'Bang on, near enough. Nice eye.', 'That\u2019s about the size of it \ud83d\udc4c']);
+  if (r >= 0.75 && r < 0.9) return pick(['Close, but it was a bit more than that.', 'Warm. Add a little bit more \ud83d\udcb8', 'Nearly. The invoices say a bit more.']);
+  if (r > 1.1 && r <= 1.35) return pick(['Close, but not quite that much.', 'Warm, just a touch less than that.', 'Nearly! It wasn\u2019t quite that bad.']);
+  if (r >= 0.45 && r < 0.75) return pick(['I wish it was that little \ud83d\ude05', 'Ha! If only. Quite a bit more than that.', 'Don\u2019t tell my other half, but it was more than that \ud83e\udd2b']);
+  if (r < 0.45) return pick(['Ha! Add a zero and you\u2019re getting warmer \ud83d\ude02', 'Way off. Mods aren\u2019t cheap, mate!', 'Bless you. A lot more than that \ud83d\udcb8\ud83d\udcb8']);
+  if (r > 1.35 && r <= 2) return pick(['Steady on, it wasn\u2019t that much!', 'Whoa, I\u2019m not made of money \ud83d\ude05', 'Less than that, thankfully.']);
+  return pick(['Whoa! Way less than that, I\u2019m not a millionaire \ud83d\ude02', 'Calm down, it\u2019s not a race car!', 'You think I\u2019m minted? Much less than that.']);
+}
 /* collab partners (Dan, 21 Dec): an owner can add their Instagram or TikTok handle. Neither
    platform lets a website follow someone in place, so the buttons open the profile (in the app on
    a phone, where they tap Follow) and the game is still here when they come back. */
@@ -235,7 +250,7 @@ function crowdFromCard(key, c) {
     kind: 'crowd', key, title: [c.make, c.model].filter(Boolean).join(' '), make: c.make, model: c.model,
     year: c.year, mileage: c.mileage, fuel: c.fuel || '', gearbox: c.gearbox || '', colour: c.colour || '',
     owner: c.owner || 0, mods: c.mods || 0, modlist: c.modlist || '', thumb: c.thumb,
-    ig: handle(c.ig, 30), tt: handle(c.tt, 24),
+    ig: handle(c.ig, 30), tt: handle(c.tt, 24), modsHide: !!c.modsHide,
     bits: String(c.spec || '').split('|').map((s) => s.trim()).filter(Boolean).slice(0, 8),
     images: [c.thumb], ts: c.ts || 0
   };
@@ -262,7 +277,7 @@ function fakeGuesses(car) {
 function testCrowd() {
   const picks = [
     { make: 'Volkswagen', model: 'Golf GTI', year: 2017, mileage: 61000, fuel: 'Petrol', gearbox: 'Manual', colour: 'White', owner: 13500, spec: 'Full service history | New tyres | Heated seats', from: 'vw' },
-    { make: 'BMW', model: 'M140i', year: 2018, mileage: 48000, fuel: 'Petrol', gearbox: 'Automatic', colour: 'Black', owner: 21000, mods: 4800, ig: 'instagram', tt: 'tiktok', modlist: 'Stage 2 remap, exhaust, coilovers, 19in wheels', spec: 'Harman Kardon | Heated seats', from: '1' },
+    { make: 'BMW', model: 'M140i', year: 2018, mileage: 48000, fuel: 'Petrol', gearbox: 'Automatic', colour: 'Black', owner: 21000, mods: 4800, modsHide: true, ig: 'instagram', tt: 'tiktok', modlist: 'Stage 2 remap, exhaust, coilovers, 19in wheels', spec: 'Harman Kardon | Heated seats', from: '1' },
     { make: 'BMW', model: '320d M Sport Touring', year: 2019, mileage: 72000, fuel: 'Diesel', gearbox: 'Automatic', colour: 'Grey', owner: 15800, spec: 'One owner | Tow bar | Panoramic roof', from: '3' }
   ];
   /* sample photos: older forecourt cars, so no real member of the public is shown */
@@ -1269,7 +1284,12 @@ async function reveal(car, p, m, isDaily) {
     const vs = vsBox(items); $('rVs').replaceWith(vs); vs.id = 'rVs';
     if (car.mods) {
       const mm = median(all.filter((x) => x.m).map((x) => x.m));
-      crowdBox.appendChild(vsBox([['Your mods guess', m ? money(m) : 'No guess'], ['Crowd says', mm ? money(mm) : '\u2014'], ['Owner spent', money(car.mods)]]));
+      if (car.modsHide) {
+        crowdBox.appendChild(vsBox([['Your mods guess', m ? money(m) : 'No guess'], ['Crowd says', mm ? money(mm) : '\u2014']]));
+        const say = el('p', 'modsay'); say.appendChild(el('small', null, 'The owner\u2019s keeping the exact figure private. They say:'));
+        say.appendChild(document.createTextNode(modsSay(m, car.mods, String(car.key).length)));
+        crowdBox.appendChild(say);
+      } else crowdBox.appendChild(vsBox([['Your mods guess', m ? money(m) : 'No guess'], ['Crowd says', mm ? money(mm) : '\u2014'], ['Owner spent', money(car.mods)]]));
       if (car.modlist) crowdBox.appendChild(el('p', 'carsub', 'The mods: ' + car.modlist));
     }
     if (all.length > 1 && med) {
@@ -1929,7 +1949,7 @@ $('upForm').addEventListener('submit', async (e) => {
   if (year < 1950 || year > thisYear + 1) return (err.textContent = 'Check the year, it should look like 2019.');
   if (!$('uMiles').value.trim() || mileage > 999999) return (err.textContent = 'Add the mileage.');
   if (owner && (owner < 100 || owner > 5000000)) return (err.textContent = 'Your price looks off. Be realistic!');
-  if ($('uModded').checked && (!mods || mods > 2000000)) return ($('upMore').open = true, err.textContent = 'Roughly how much has gone on the mods?');
+  if ($('uModded').checked && (!mods || mods > 2000000)) return (err.textContent = 'Roughly how much has gone on the mods?');
   const offer = $('uOffer').checked, name = $('uName').value.trim(), phone = $('uPhone').value.trim();
   if (offer && (!name || !/^[0-9 +()]{7,20}$/.test(phone))) return ($('upMore').open = true, err.textContent = 'For a real offer I need your first name and a mobile number.');
   const ig = $('uIg').value.trim().replace(/^@/, ''), tt = $('uTt').value.trim().replace(/^@/, '');
@@ -1943,7 +1963,7 @@ $('upForm').addEventListener('submit', async (e) => {
     const key = 'c-Nmine' + Date.now().toString(36).padStart(14, '0').slice(-14);
     const spec = Array.from($('specChips').querySelectorAll('[aria-pressed="true"]')).map((b) => b.textContent).join(' | ');
     const cars = store.get('piTestCars', {});
-    cars[key] = { make, model, year, mileage, fuel: $('uFuel').value, gearbox: $('uGear').value, colour: $('uColour').value.trim(), owner: owner || 0, mods: mods || 0, modlist: modlist || '', spec, ig, tt, thumb: PHOTOS[0].thumb, ts: Date.now() };
+    cars[key] = { make, model, year, mileage, fuel: $('uFuel').value, gearbox: $('uGear').value, colour: $('uColour').value.trim(), owner: owner || 0, mods: mods || 0, modlist: modlist || '', modsHide: !!(mods && $('uModsHide').checked), spec, ig, tt, thumb: PHOTOS[0].thumb, ts: Date.now() };
     store.set('piTestCars', cars);
     const mine = store.get('piMine', {}); mine[key] = { thumb: PHOTOS[0].thumb, title: year + ' ' + make + ' ' + model, test: true }; store.set('piMine', mine);
     PHOTOS = []; $('upForm').reset(); $('regNote').textContent = ''; $('uMiles').classList.remove('est'); $('offerFields').hidden = true; $('modFields').hidden = true;
@@ -1966,7 +1986,7 @@ $('upForm').addEventListener('submit', async (e) => {
     if ($('uColour').value.trim()) rec.colour = $('uColour').value.trim().slice(0, 30);
     if (spec) rec.spec = spec;
     if (owner) rec.owner = owner;
-    if (mods) { rec.mods = mods; if (modlist) rec.modlist = modlist.slice(0, 300); }
+    if (mods) { rec.mods = mods; if (modlist) rec.modlist = modlist.slice(0, 300); if ($('uModsHide').checked) rec.modsHide = true; }
     if (ig) rec.ig = ig;
     if (tt) rec.tt = tt;
     const upd = {};
