@@ -697,7 +697,20 @@
   .gtimer b{font-weight:900;font-size:18px;min-width:2.6em;text-align:right}
   .gtimer.low u{background:#c62d1f}.gtimer.low b{color:#c62d1f}
   .hrow.timeout .hg{color:var(--mute)}
-  @media (max-width:640px){ .sticker{width:84px;height:84px;font-size:23px;right:12px;top:12px} .teaser .tt{font-size:20px} .home{gap:10px} }
+  /* collab partners: follow the owner after guessing (Dan, 21 Dec) */
+.follow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0;padding:12px 14px;background:var(--card,#fffdf8);border:2px solid var(--ink,#14120e);border-radius:12px;box-shadow:3px 3px 0 var(--ink,#14120e)}
+.follow .who{flex:1 1 160px;min-width:0;font-size:14px;line-height:1.3;color:var(--mute,#6f695d)}
+.follow .who b{display:block;font-size:17px;font-weight:850;color:var(--ink,#14120e);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.follow .fb{display:flex;gap:8px;flex-wrap:wrap}
+.follow a{display:inline-flex;align-items:center;gap:6px;background:var(--ink,#14120e);color:#fff;text-decoration:none;font-weight:800;font-size:14px;padding:10px 14px;border-radius:999px;white-space:nowrap}
+.follow a.tt{background:#fff;color:var(--ink,#14120e);border:2px solid var(--ink,#14120e);padding:8px 12px}
+.follow a svg{width:16px;height:16px}
+.social:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.social .hint{grid-column:1/-1;margin:-2px 0 0;font-size:12.5px;color:var(--mute,#6f695d)}
+.social .at{display:flex;align-items:center;gap:4px}
+.social .at b{font-weight:800;color:var(--mute,#6f695d)}
+.social .at input{flex:1;min-width:0}
+@media (max-width:640px){ .sticker{width:84px;height:84px;font-size:23px;right:12px;top:12px} .teaser .tt{font-size:20px} .home{gap:10px} }
 
   /* ---- our own number pad on phones: the phone keyboard never opens, so the car stays in view ---- */
   .kpn{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 6px}
@@ -889,6 +902,7 @@
         <div class="big num" id="rBig"></div>
         <div class="carsub" id="rBigSub"></div>
         <div class="vs" id="rVs"></div>
+        <div class="follow" id="rFollow" hidden></div>
         <div id="rCrowd"></div>
         <div class="row" style="margin-top:14px">
           <button class="btn" type="button" id="shareBtn">Share my result</button>
@@ -1058,6 +1072,12 @@
         <label class="f"><span>The best bits <em>(optional: tap any that apply, or add your own)</em></span></label>
         <div class="chips" id="specChips"></div>
         <input class="in" id="uSpec" maxlength="160" placeholder="Anything else worth shouting about? Full service history, new tyres..." style="margin-top:10px">
+      </div>
+      <!-- hidden until the pi/pending ig and tt rules are published (firebase deploy --only database) -->
+      <div class="full social" id="uSocial" hidden>
+        <label class="f"><span>Your Instagram <em>(optional)</em></span><span class="at"><b>@</b><input class="in" id="uIg" maxlength="31" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourhandle"></span></label>
+        <label class="f"><span>Your TikTok <em>(optional)</em></span><span class="at"><b>@</b><input class="in" id="uTt" maxlength="25" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourhandle"></span></label>
+        <p class="hint">Shown with your car, so anyone who guesses it can follow you in one tap.</p>
       </div>
       <label class="f full"><span>Your email <em>(optional: I'll tell you when it's live, then send your results the day after. Used for nothing else)</em></span><input class="in" id="uEmail" type="email" inputmode="email" autocomplete="email" maxlength="100" placeholder="you@example.com"></label>
       <div class="full lead">

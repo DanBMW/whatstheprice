@@ -208,12 +208,34 @@ async function todaysCar() {
 }
 
 /* ---------------- crowd cars ---------------- */
+/* collab partners (Dan, 21 Dec): an owner can add their Instagram or TikTok handle. Neither
+   platform lets a website follow someone in place, so the buttons open the profile (in the app on
+   a phone, where they tap Follow) and the game is still here when they come back. */
+function handle(h, max) {
+  h = String(h || '').trim().replace(/^@/, '');
+  return new RegExp('^[A-Za-z0-9._]{1,' + max + '}$').test(h) ? h : '';
+}
+function followCard(car) {
+  const box = $('rFollow'); box.innerHTML = '';
+  if (!car || car.kind !== 'crowd' || (!car.ig && !car.tt)) { box.hidden = true; return; }
+  const who = el('div', 'who'); who.appendChild(document.createTextNode('This car belongs to'));
+  who.appendChild(el('b', null, '@' + (car.ig || car.tt)));
+  const fb = el('div', 'fb');
+  const btn = (href, label, cls) => {
+    const a = el('a', cls, label); a.href = href; a.target = '_blank'; a.rel = 'noopener';
+    fb.appendChild(a);
+  };
+  if (car.ig) btn('https://www.instagram.com/' + encodeURIComponent(car.ig) + '/', 'Follow on Instagram', 'ig');
+  if (car.tt) btn('https://www.tiktok.com/@' + encodeURIComponent(car.tt), car.ig ? 'TikTok' : 'Follow on TikTok', 'tt');
+  box.appendChild(who); box.appendChild(fb); box.hidden = false;
+}
 const CROWD_BY = {};
 function crowdFromCard(key, c) {
   const car = {
     kind: 'crowd', key, title: [c.make, c.model].filter(Boolean).join(' '), make: c.make, model: c.model,
     year: c.year, mileage: c.mileage, fuel: c.fuel || '', gearbox: c.gearbox || '', colour: c.colour || '',
     owner: c.owner || 0, mods: c.mods || 0, modlist: c.modlist || '', thumb: c.thumb,
+    ig: handle(c.ig, 30), tt: handle(c.tt, 24),
     bits: String(c.spec || '').split('|').map((s) => s.trim()).filter(Boolean).slice(0, 8),
     images: [c.thumb], ts: c.ts || 0
   };
@@ -240,7 +262,7 @@ function fakeGuesses(car) {
 function testCrowd() {
   const picks = [
     { make: 'Volkswagen', model: 'Golf GTI', year: 2017, mileage: 61000, fuel: 'Petrol', gearbox: 'Manual', colour: 'White', owner: 13500, spec: 'Full service history | New tyres | Heated seats', from: 'vw' },
-    { make: 'BMW', model: 'M140i', year: 2018, mileage: 48000, fuel: 'Petrol', gearbox: 'Automatic', colour: 'Black', owner: 21000, mods: 4800, modlist: 'Stage 2 remap, exhaust, coilovers, 19in wheels', spec: 'Harman Kardon | Heated seats', from: '1' },
+    { make: 'BMW', model: 'M140i', year: 2018, mileage: 48000, fuel: 'Petrol', gearbox: 'Automatic', colour: 'Black', owner: 21000, mods: 4800, ig: 'instagram', tt: 'tiktok', modlist: 'Stage 2 remap, exhaust, coilovers, 19in wheels', spec: 'Harman Kardon | Heated seats', from: '1' },
     { make: 'BMW', model: '320d M Sport Touring', year: 2019, mileage: 72000, fuel: 'Diesel', gearbox: 'Automatic', colour: 'Grey', owner: 15800, spec: 'One owner | Tow bar | Panoramic roof', from: '3' }
   ];
   /* sample photos: older forecourt cars, so no real member of the public is shown */
@@ -1167,6 +1189,7 @@ async function reveal(car, p, m, isDaily) {
   $('rSub').textContent = (car.mileage || 0).toLocaleString('en-GB') + ' miles' + (car.fuel ? ' \u00b7 ' + car.fuel : '') + (car.gearbox ? ' \u00b7 ' + car.gearbox : '');
   const crowdBox = $('rCrowd'); crowdBox.innerHTML = '<div class="carsub"><span class="spin"></span> Fetching everyone else\u2019s guesses\u2026</div>';
   $('rVs').innerHTML = '';
+  followCard(car);
   const call = $('rCallout'); call.innerHTML = '';
 
   if (car.kind === 'stock') {
@@ -1902,6 +1925,9 @@ $('upForm').addEventListener('submit', async (e) => {
   if ($('uModded').checked && (!mods || mods > 2000000)) return (err.textContent = 'Roughly how much has gone on the mods?');
   const offer = $('uOffer').checked, name = $('uName').value.trim(), phone = $('uPhone').value.trim();
   if (offer && (!name || !/^[0-9 +()]{7,20}$/.test(phone))) return (err.textContent = 'For a real offer I need your first name and a mobile number.');
+  const ig = $('uIg').value.trim().replace(/^@/, ''), tt = $('uTt').value.trim().replace(/^@/, '');
+  if (ig && !handle(ig, 30)) return (err.textContent = 'Check your Instagram handle: letters, numbers, dots and underscores only.');
+  if (tt && (tt.length < 2 || !handle(tt, 24))) return (err.textContent = 'Check your TikTok handle: letters, numbers, dots and underscores only.');
   if (!$('uConsent').checked) return (err.textContent = 'Tick the box to confirm it\u2019s your car and you\u2019re happy for it to be shown.');
 
   const btn = $('upSend'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Sending';
@@ -1910,7 +1936,7 @@ $('upForm').addEventListener('submit', async (e) => {
     const key = 'c-Nmine' + Date.now().toString(36).padStart(14, '0').slice(-14);
     const spec = Array.from($('specChips').querySelectorAll('[aria-pressed="true"]')).map((b) => b.textContent).join(' | ');
     const cars = store.get('piTestCars', {});
-    cars[key] = { make, model, year, mileage, fuel: $('uFuel').value, gearbox: $('uGear').value, colour: $('uColour').value.trim(), owner: owner || 0, mods: mods || 0, modlist: modlist || '', spec, thumb: PHOTOS[0].thumb, ts: Date.now() };
+    cars[key] = { make, model, year, mileage, fuel: $('uFuel').value, gearbox: $('uGear').value, colour: $('uColour').value.trim(), owner: owner || 0, mods: mods || 0, modlist: modlist || '', spec, ig, tt, thumb: PHOTOS[0].thumb, ts: Date.now() };
     store.set('piTestCars', cars);
     const mine = store.get('piMine', {}); mine[key] = { thumb: PHOTOS[0].thumb, title: year + ' ' + make + ' ' + model, test: true }; store.set('piMine', mine);
     PHOTOS = []; $('upForm').reset(); $('regNote').textContent = ''; $('uMiles').classList.remove('est'); $('offerFields').hidden = true; $('modFields').hidden = true;
@@ -1934,6 +1960,8 @@ $('upForm').addEventListener('submit', async (e) => {
     if (spec) rec.spec = spec;
     if (owner) rec.owner = owner;
     if (mods) { rec.mods = mods; if (modlist) rec.modlist = modlist.slice(0, 300); }
+    if (ig) rec.ig = ig;
+    if (tt) rec.tt = tt;
     const upd = {};
     upd['pending/' + id] = rec;
     upd['last/' + uid] = serverTimestamp();
