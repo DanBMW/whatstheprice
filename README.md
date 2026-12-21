@@ -1,9 +1,13 @@
-# whatstheprice.co.uk
+# What's The Price? (whatstheprice.co.uk)
 
-The game's own address. Each page shows a link preview, then sends people to the game at dan-sells.co.uk/price-it.html (tagged utm_source=whatstheprice).
+The car price guessing game, on its own domain since 21 December 2026 (it used to be
+dan-sells.co.uk/price-it.html, which now forwards here and carries players' points across).
 
-- / -> the game
-- /mycar -> put your car up
-- /hilo -> Higher or Lower
-- /more -> Which costs more?
-- /beat/?c=... -> a score challenge
+- `index.html`, `price-it.js`: the game. `price-it-stock.js`: the forecourt cars.
+- Car data, share cards and the stock feed still come from dan-sells.co.uk
+  (`automation/*.json`, `price-it-cards/`), updated by Dan's automations there.
+- Firebase (forecourt-1b6bc, `pi/`), the rules and the admin/approvals page
+  (dan-sells.co.uk/price-it-admin.html) stay in the DanSellsCars repo, as do the emails
+  (`scripts/price-it-mail.js`).
+- Short links: `/mycar`, `/hilo`, `/more`, `/beat/?c=` (score challenges).
+- Testing: set `const TEST = true;` at the top of `price-it.js` locally, never commit it.

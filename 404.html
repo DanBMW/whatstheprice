@@ -1,37 +1,4 @@
 <!DOCTYPE html>
-<html lang="en-GB">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- whatstheprice.co.uk: the game's own address (Dan bought it 21 Dec 2026). The game itself lives
-     at dan-sells.co.uk/price-it.html; this page gives links a proper preview, then sends people
-     straight there, keeping any ?car= / ?c= and tagging the visit utm_source=whatstheprice. -->
-<title>What&#x27;s The Price? Can you guess what this car sells for?</title>
-<meta name="description" content="One real car. 30 seconds. Type your price, then see how close you were and how you did against everyone else. Free, no sign-up.">
-<link rel="canonical" href="https://whatstheprice.co.uk/">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="What's The Price?">
-<meta property="og:title" content="What&#x27;s The Price? Can you guess what this car sells for?">
-<meta property="og:description" content="One real car. 30 seconds. Type your price, then see how close you were and how you did against everyone else. Free, no sign-up.">
-<meta property="og:url" content="https://whatstheprice.co.uk/">
-<meta property="og:image" content="https://dan-sells.co.uk/price-og.jpg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0a0c0f">
-<link rel="icon" href="https://dan-sells.co.uk/price-tag.svg" type="image/svg+xml">
-<meta name="robots" content="noindex">
-<meta http-equiv="refresh" content="0; url=https://dan-sells.co.uk/price-it.html?utm_source=whatstheprice&amp;utm_medium=domain&amp;utm_campaign=game">
-<script>
-  (function () {
-    var q = location.search.replace(/^\?/, '');
-    if (!/(^|&)utm_source=/.test(q)) q = 'utm_source=whatstheprice&utm_medium=domain&utm_campaign=game' + (q ? '&' + q : '');
-    location.replace('https://dan-sells.co.uk/price-it.html?' + q + (location.hash || ''));
-  })();
-</script>
-<style>body{margin:0;background:#0a0c0f;color:#ece9e1;font:16px/1.6 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}a{color:#f1cf7e}</style>
-</head>
-<body>
-<p>Taking you to <a href="https://dan-sells.co.uk/price-it.html">What&rsquo;s The Price?</a></p>
-</body>
-</html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>What's The Price?</title>
+<script>location.replace('/' + location.search + location.hash);</script></head>
+<body style="background:#0a0c0f;color:#ece9e1;font:16px system-ui;display:grid;place-items:center;min-height:100vh"><p><a style="color:#f1cf7e" href="/">What&rsquo;s The Price?</a></p></body></html>
