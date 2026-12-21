@@ -1088,6 +1088,8 @@ function gallery(images) {
   let i = 0;
   const draw = () => {
     img.src = images[i];
+    /* the same photo, blurred, fills the space around it (Dan, 21 Dec: owners' photos were cut off) */
+    $('gal').style.setProperty('--galbg', 'url("' + String(images[i]).replace(/"/g, '%22') + '")');
     dots.innerHTML = '';
     images.forEach((_, k) => dots.appendChild(el('i', k === i ? 'on' : '')));
     $('galPrev').hidden = $('galNext').hidden = images.length < 2;

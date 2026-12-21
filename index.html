@@ -710,6 +710,11 @@
 .social .at{display:flex;align-items:center;gap:4px}
 .social .at b{font-weight:800;color:var(--mute,#6f695d)}
 .social .at input{flex:1;min-width:0;width:100%}
+/* whole photo, never cropped: owners' photos come in every shape (Dan, 21 Dec). A blurred copy fills the gaps. */
+.gal{isolation:isolate}
+.gal::before{content:'';position:absolute;inset:-24px;background:var(--galbg) center/cover no-repeat;filter:blur(18px) brightness(.8) saturate(1.1);z-index:-1}
+.gal img{object-fit:contain !important;background:transparent}
+.rcar img{object-fit:contain !important;background:#14120e}
 /* upload form price boxes: keep the £ beside the number (the label span rule was stacking it) */
 .f .price{display:flex !important;align-items:center;gap:6px;width:100%;max-width:100%;box-sizing:border-box}
 .f .price > span{display:inline !important;width:auto;margin:0}
