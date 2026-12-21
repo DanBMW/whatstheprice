@@ -1953,8 +1953,8 @@ $('upForm').addEventListener('submit', async (e) => {
   const offer = $('uOffer').checked, name = $('uName').value.trim(), phone = $('uPhone').value.trim();
   if (offer && (!name || !/^[0-9 +()]{7,20}$/.test(phone))) return ($('upMore').open = true, err.textContent = 'For a real offer I need your first name and a mobile number.');
   const ig = $('uIg').value.trim().replace(/^@/, ''), tt = $('uTt').value.trim().replace(/^@/, '');
-  if (ig && !handle(ig, 30)) return ($('upMore').open = true, err.textContent = 'Check your Instagram handle: letters, numbers, dots and underscores only.');
-  if (tt && (tt.length < 2 || !handle(tt, 24))) return ($('upMore').open = true, err.textContent = 'Check your TikTok handle: letters, numbers, dots and underscores only.');
+  if (ig && !handle(ig, 30)) return (err.textContent = 'Check your Instagram handle: letters, numbers, dots and underscores only.');
+  if (tt && (tt.length < 2 || !handle(tt, 24))) return (err.textContent = 'Check your TikTok handle: letters, numbers, dots and underscores only.');
   if (!$('uConsent').checked) return (err.textContent = 'Tick the box to confirm it\u2019s your car and you\u2019re happy for it to be shown.');
 
   const btn = $('upSend'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Sending';

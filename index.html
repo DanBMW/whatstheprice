@@ -1084,9 +1084,15 @@
           <label class="check full modhide" id="modHideRow"><input type="checkbox" id="uModsHide"> <span><b>Keep my exact figure private</b> People still guess it, but instead of the number they get a hint like "Pretty close!" or "I wish it was that little".</span></label>
         </div>
       </div>
+      <!-- Dan, 21 Dec: "Include Instagram and tiktok handles outside of the drop down" -->
+      <div class="full social" id="uSocial">
+        <label class="f"><span>Your Instagram <em>(optional)</em></span><span class="at"><b>@</b><input class="in" id="uIg" maxlength="31" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourhandle"></span></label>
+        <label class="f"><span>Your TikTok <em>(optional)</em></span><span class="at"><b>@</b><input class="in" id="uTt" maxlength="25" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourhandle"></span></label>
+        <p class="hint"><b>Privacy:</b> both are optional. If you add one, it is shown publicly with your car once approved, with a Follow button, so only add an account you're happy for anyone to see. Leave them empty to stay anonymous. Want it taken off later? Just ask and it's removed. <a href="https://dan-sells.co.uk/privacy.html" target="_blank" rel="noopener">Privacy</a></p>
+      </div>
       <!-- Dan, 21 Dec: "only show the necessary bits, with a drop down" so the first look is less daunting -->
       <details class="full upmore" id="upMore">
-        <summary><b>Want to tell us more?</b><span>Spec, your Instagram, results by email, a real offer. All optional.</span></summary>
+        <summary><b>Want to tell us more?</b><span>Spec, results by email, a real offer. All optional.</span></summary>
         <div class="form">
         <label class="f"><span>Fuel <em>(optional)</em></span><select class="in" id="uFuel"><option value="">Choose</option><option>Petrol</option><option>Diesel</option><option>Hybrid</option><option>Plug-in hybrid</option><option>Electric</option></select></label>
         <label class="f"><span>Gearbox <em>(optional)</em></span><select class="in" id="uGear"><option value="">Choose</option><option>Automatic</option><option>Manual</option></select></label>
@@ -1095,11 +1101,6 @@
           <label class="f"><span>The best bits <em>(optional: tap any that apply, or add your own)</em></span></label>
           <div class="chips" id="specChips"></div>
           <input class="in" id="uSpec" maxlength="160" placeholder="Anything else worth shouting about? Full service history, new tyres..." style="margin-top:10px">
-        </div>
-        <div class="full social" id="uSocial">
-          <label class="f"><span>Your Instagram <em>(optional)</em></span><span class="at"><b>@</b><input class="in" id="uIg" maxlength="31" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourhandle"></span></label>
-          <label class="f"><span>Your TikTok <em>(optional)</em></span><span class="at"><b>@</b><input class="in" id="uTt" maxlength="25" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourhandle"></span></label>
-          <p class="hint"><b>Privacy:</b> both are optional. If you add one, it is shown publicly with your car once approved, with a Follow button, so only add an account you're happy for anyone to see. Leave them empty to stay anonymous. Want it taken off later? Just ask and it's removed. <a href="https://dan-sells.co.uk/privacy.html" target="_blank" rel="noopener">Privacy</a></p>
         </div>
         <label class="f full"><span>Your email <em>(optional: I'll tell you when it's live, then send your results the day after. Used for nothing else)</em></span><input class="in" id="uEmail" type="email" inputmode="email" autocomplete="email" maxlength="100" placeholder="you@example.com"></label>
         <div class="full lead">
