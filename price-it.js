@@ -520,7 +520,14 @@ async function shareImage(car, fmt, n) {
   x.drawImage(img, -dw / 2, -chh / 2 + pad + (ph - dh) / 2, dw, dh); x.restore();
   x.fillStyle = '#14181d'; x.textAlign = 'left'; x.font = (story ? '700 42px ' : '700 36px ') + serif;
   let capText = car.year + ' ' + car.title; while (x.measureText(capText).width > pw - 260 && capText.length > 8) capText = capText.slice(0, -2).trim() + '\u2026';
-  x.fillText(capText, -pw / 2 + 6, chh / 2 - cap / 2 + 14);
+  /* the owner's Instagram or TikTok under the title (Dan, 21 Dec: "include their handle in the share image") */
+  const hand = car.kind === 'crowd' && (car.ig ? '@' + car.ig + ' on Instagram' : car.tt ? '@' + car.tt + ' on TikTok' : '');
+  if (hand) {
+    x.fillText(capText, -pw / 2 + 6, chh / 2 - cap + (story ? 46 : 40));
+    x.fillStyle = '#ff5a1f'; x.font = (story ? '800 34px ' : '800 29px ') + serif;
+    let ht = hand; while (x.measureText(ht).width > pw - 260 && ht.length > 8) ht = ht.slice(0, -2).trim() + '\u2026';
+    x.fillText(ht, -pw / 2 + 6, chh / 2 - (story ? 20 : 16));
+  } else x.fillText(capText, -pw / 2 + 6, chh / 2 - cap / 2 + 14);
   /* tape on the top corners */
   x.fillStyle = 'rgba(255,210,63,.9)';
   [[-cw / 2 + 40, -chh / 2 - 6, -38], [cw / 2 - 40, -chh / 2 - 6, 36]].forEach(([tx, ty, r]) => {
