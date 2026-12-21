@@ -1626,7 +1626,7 @@ $('moShare').onclick = async () => {
 
 /* ================= Higher or Lower (Dan, 21 December: "finite and perfect this") =================
    One car a day, the same for everyone: six guesses at its price, each answered with higher or
-   lower, until you're within 5%. Within 15% shows as close. Picked from the forecourt, never a car
+   lower, until you're within 2% (Dan, 21 Dec). Within 5% shows as close. Picked from the forecourt, never a car
    on the "Cars to price" list, today's car or the pick of the week. */
 const HILO_TRIES = 6;
 async function hiloCar() {
@@ -1642,7 +1642,7 @@ async function hiloCar() {
   return best;
 }
 function hiloState() { return store.get('piHilo', null); }
-function hiloBand(g, price) { const d = Math.abs(g - price) / price; return d <= 0.05 ? 'win' : d <= 0.15 ? 'close' : 'far'; }
+function hiloBand(g, price) { const d = Math.abs(g - price) / price; return d <= 0.02 ? 'win' : d <= 0.05 ? 'close' : 'far'; }
 function hiloRows(car) {
   const s = hiloState(), box = $('hRows'); box.innerHTML = '';
   for (let i = 0; i < HILO_TRIES; i++) {
@@ -1662,7 +1662,7 @@ function hiloLeft(car) {
   const range = lo && hi < Infinity ? 'Somewhere between ' + money(lo) + ' and ' + money(hi) : lo ? 'More than ' + money(lo) : hi < Infinity ? 'Less than ' + money(hi) : '';
   $('hLeft').innerHTML = '';
   if (range) $('hLeft').appendChild(el('b', null, range + '. '));
-  $('hLeft').appendChild(document.createTextNode(s.g.length ? left + (left === 1 ? ' guess left.' : ' guesses left.') : 'Six guesses. The retail price it\u2019s advertised at, within 5% wins.'));
+  $('hLeft').appendChild(document.createTextNode(s.g.length ? left + (left === 1 ? ' guess left.' : ' guesses left.') : 'Six guesses. The retail price it\u2019s advertised at, within 2% wins.'));
 }
 function hiloGrid(car) { const s = hiloState(); return s.g.map((g) => ({ win: '\ud83d\udfe9', close: '\ud83d\udfe8', far: '\u2b1b' })[hiloBand(g, car.price)]).join(''); }
 let HILO = null;
