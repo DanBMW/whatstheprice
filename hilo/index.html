@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- whatstheprice.co.uk: the game's own address (Dan bought it 21 Dec 2026). The game itself lives
+     at dan-sells.co.uk/price-it.html; this page gives links a proper preview, then sends people
+     straight there, keeping any ?car= / ?c= and tagging the visit utm_source=whatstheprice. -->
+<title>Higher or Lower: today&#x27;s car on What&#x27;s The Price?</title>
+<meta name="description" content="Six guesses to get within 5% of today&#x27;s car. Same car for everyone. How many will you need?">
+<link rel="canonical" href="https://whatstheprice.co.uk/hilo/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="What's The Price?">
+<meta property="og:title" content="Higher or Lower: today&#x27;s car on What&#x27;s The Price?">
+<meta property="og:description" content="Six guesses to get within 5% of today&#x27;s car. Same car for everyone. How many will you need?">
+<meta property="og:url" content="https://whatstheprice.co.uk/hilo/">
+<meta property="og:image" content="https://dan-sells.co.uk/price-og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0a0c0f">
+<link rel="icon" href="https://dan-sells.co.uk/price-tag.svg" type="image/svg+xml">
+<meta http-equiv="refresh" content="0; url=https://dan-sells.co.uk/price-it.html?utm_source=whatstheprice&amp;utm_medium=domain&amp;utm_campaign=hilo#hilo">
+<script>
+  (function () {
+    var q = location.search.replace(/^\?/, '');
+    if (!/(^|&)utm_source=/.test(q)) q = 'utm_source=whatstheprice&utm_medium=domain&utm_campaign=hilo' + (q ? '&' + q : '');
+    location.replace('https://dan-sells.co.uk/price-it.html?' + q + (location.hash || '#hilo'));
+  })();
+</script>
+<style>body{margin:0;background:#0a0c0f;color:#ece9e1;font:16px/1.6 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}a{color:#f1cf7e}</style>
+</head>
+<body>
+<p>Taking you to <a href="https://dan-sells.co.uk/price-it.html#hilo">What&rsquo;s The Price?</a></p>
+</body>
+</html>
