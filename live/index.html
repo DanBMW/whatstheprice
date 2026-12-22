@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What's The Price? Live | Party game for up to 15 players</title>
+<meta name="description" content="Put it on the big screen, everyone joins on their phone. Which costs more, Higher or Lower and Type the price.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f3efe6">
+<link rel="icon" href="/price-tag.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&amp;display=swap">
+<link rel="stylesheet" href="/live/live.css">
+<script src="/live/qrcode.js"></script>
+</head>
+<body class="tv">
+<header class="top">
+  <div class="brand"><img src="/price-tag.svg" alt=""><div>What's The Price?<small>Live</small></div></div>
+  <div class="code" id="code"></div>
+</header>
+<main id="main"></main>
+<div class="ctrl">
+  <button class="btn ghost" type="button" id="voiceBtn">Voice on</button>
+  <button class="btn ghost" type="button" id="pauseBtn">Pause</button>
+  <button class="btn ghost" type="button" id="nextBtn" title="Space bar">Skip</button>
+  <button class="btn ghost" type="button" id="newBtn">New room</button>
+</div>
+<script type="module">import { host } from '/live/live.js'; host();</script>
+</body>
+</html>
