@@ -14,11 +14,13 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/fireba
 import { getDatabase, ref, get, set, update, remove, onValue, serverTimestamp, connectDatabaseEmulator } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
 import { ensureSignedIn } from '/staff-auth.js';
 import { STOCK, loadStock, details } from '/price-it-stock.js';
+import { QUIZ, CREDIT } from '/live/trivia.js?v=1';
+import { MUSIC } from '/live/music.js?v=1';
 
 const FB_CONFIG = { apiKey: 'AIzaSyB3OT3aCyLYlQ3STi94HrgSHUZzf6v8T3E', authDomain: 'forecourt-1b6bc.firebaseapp.com', databaseURL: 'https://forecourt-1b6bc-default-rtdb.europe-west1.firebasedatabase.app', projectId: 'forecourt-1b6bc' };
 const EMU = /[?&]emu=1/.test(location.search) && /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
 const MAX_PLAYERS = 15;
-const SECS = { more: 20, hilo: 20, price: 30 };
+const SECS = { more: 20, hilo: 20, price: 30, quiz: 20 };
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';   /* no I or O: they read as 1 and 0 */
 const TTS = 'https://dansells-office-alerts.danielcane1992.workers.dev/tts';
 
@@ -118,8 +120,10 @@ function say(line) {
   voiceChain = voiceChain.then(async () => {
     if (!voiceOn) return;
     const clips = await clipsP;
-    try { if (clips && await playClips(clips)) return; } catch (e) {}
+    MUSIC.duck(true);
+    try { if (clips && await playClips(clips)) { MUSIC.duck(false); return; } } catch (e) {}
     await browserSay(line);
+    MUSIC.duck(false);
   });
   return voiceChain;
 }
@@ -129,6 +133,7 @@ const LINES = {
   round: {
     more: ['Which one costs more? Pick A or B.', 'Two cars, one price tag worth bragging about. A or B?', 'Which costs more? No phoning a friend.'],
     hilo: ['Higher or lower? Trust your gut.', 'Higher or lower than that price? Go on.', 'Higher or lower. Choose wisely.'],
+    quiz: ['Trivia time.', 'Bonus question. No Googling.', 'Trivia! Read it carefully.'],
     price: ['Type the price. Closest wins.', 'What\u2019s the price? Get your thumbs out. Closest wins.', 'Name your price. Nearest one takes it.']
   },
   allRight: ['Everyone got it. Too easy, I\u2019ll make the next one harder.', 'A clean sweep. Are you lot cheating?'],
@@ -163,7 +168,20 @@ function freshCar(test) {
 }
 const sub = (c) => [c.year, (c.mileage || 0).toLocaleString('en-GB') + ' miles', c.fuel].filter(Boolean).join(' \u00b7 ');
 const card = (c) => ({ t: (c.year ? c.year + ' ' : '') + c.title, sub: sub(c).slice(0, 80), img: c.images[0] });
+let USED_Q = new Set();
+function buildQuiz() {
+  let left = QUIZ.map((q, i) => i).filter((i) => !USED_Q.has(i));
+  if (!left.length) { USED_Q = new Set(); left = QUIZ.map((q, i) => i); }
+  const i = pick(left); USED_Q.add(i);
+  const q = QUIZ[i], swap = !q.img && Math.random() < 0.5;   /* mix up which side is right */
+  const a = swap ? q.b : q.a, b = swap ? q.a : q.b, ans = swap ? (q.ans === 'a' ? 'b' : 'a') : q.ans;
+  const side = (o) => { const x = { t: o.t }; if (o.sub) x.sub = o.sub; if (o.img) x.img = o.img; return x; };
+  const pub = { k: 'quiz', q: q.q, a: side(a), b: side(b) };
+  if (q.img) pub.img = q.img;
+  return { pub, prices: { ans, fact: q.fact } };
+}
 function buildRound(k) {
+  if (k === 'quiz') return buildQuiz();
   if (k === 'more') {
     let a, b;
     for (let i = 0; i < 400; i++) {
@@ -198,7 +216,7 @@ function score(round, prices, answers, secs, endsAt) {
     list.forEach((x, i) => { pts[x.id] = Math.round(1000 * Math.max(0, 1 - x.d / 0.4)) + (i === 0 || x.d === list[0].d ? 250 : 0); });
     return { pts, list, right: null, ...fastest(answers, (id) => list.some((x) => x.id === id && x.d <= 0.1), pts, endsAt, total) };
   }
-  const right = round.k === 'more' ? (prices.a >= prices.b ? 'a' : 'b') : (prices.a >= round.ask ? 'h' : 'l');
+  const right = round.k === 'quiz' ? prices.ans : round.k === 'more' ? (prices.a >= prices.b ? 'a' : 'b') : (prices.a >= round.ask ? 'h' : 'l');
   Object.entries(answers).forEach(([id, a]) => { pts[id] = a.p === right ? 500 + Math.round(500 * speed(a.t)) : 0; });
   return { pts, right, ...fastest(answers, (id) => answers[id].p === right, pts, endsAt, total) };
 }
@@ -206,7 +224,7 @@ function score(round, prices, answers, secs, endsAt) {
 const FAST_BONUS = 100;
 /* Dan, 22 Dec: a 2 second title card before each round, then the cars */
 const INTRO = 2200;
-const TITLES = { more: 'Which costs more?', hilo: 'Higher or Lower?', price: 'What\u2019s the price?' };
+const TITLES = { more: 'Which costs more?', hilo: 'Higher or Lower?', price: 'What\u2019s the price?', quiz: 'Trivia time!' };
 function fastest(answers, good, pts, endsAt, total) {
   const ok = Object.entries(answers).filter(([id, a]) => good(id) && typeof a.t === 'number').sort((x, y) => x[1].t - y[1].t);
   if (!ok.length) return {};
@@ -253,7 +271,7 @@ export async function host() {
   const joinUrl = 'https://whatstheprice.co.uk/play/?r=' + code + (EMU ? '' : '');
   const localJoin = location.origin + '/play/?r=' + code + (EMU ? '&emu=1' : '');
 
-  const G = { room: null, rounds: 10, kinds: ['more', 'hilo', 'price'], plan: [], prices: {}, timer: null, auto: null, paused: false, seen: new Set(), revealing: false };
+  const G = { room: null, rounds: 10, kinds: ['more', 'hilo', 'price', 'quiz'], plan: [], prices: {}, timer: null, auto: null, paused: false, seen: new Set(), revealing: false };
   onValue(R(code), (s) => {
     const prev = G.room; G.room = s.val() || {};
     if (!s.exists()) return;
@@ -262,8 +280,15 @@ export async function host() {
     if (ph === 'q') drawAnswered();
   });
 
+  /* music: browsers only allow sound after a click, so it starts on the first one */
+  const startMusic = () => { MUSIC.start(audio()); const h = $('musicHint'); if (h) h.remove(); };
+  document.addEventListener('pointerdown', startMusic);
+  document.addEventListener('keydown', startMusic);
+  $('musicBtn').onclick = () => { startMusic(); $('musicBtn').textContent = MUSIC.toggle() ? 'Music on' : 'Music off'; };
+
   /* ---- lobby ---- */
   function drawLobby() {
+    MUSIC.mode('lift');
     const ps = playersList(G.room);
     if (!$('lobby')) {
       main.innerHTML = '';
@@ -284,9 +309,9 @@ export async function host() {
       const seg = el('div', 'seg');
       [6, 10, 15].forEach((n) => { const b = el('button', n === G.rounds ? 'on' : '', String(n)); b.type = 'button'; b.onclick = () => { G.rounds = n; [...seg.children].forEach((x) => x.classList.toggle('on', x === b)); }; seg.appendChild(b); });
       setup.appendChild(seg);
-      [['more', 'Which costs more?'], ['hilo', 'Higher or Lower'], ['price', 'Type the price']].forEach(([k, t]) => {
+      [['more', 'Which costs more?'], ['hilo', 'Higher or Lower'], ['price', 'Type the price'], ['quiz', 'Trivia']].forEach(([k, t]) => {
         const lab = el('label'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = true;
-        cb.onchange = () => { const on = [...setup.querySelectorAll('input')].map((x, i) => x.checked ? ['more', 'hilo', 'price'][i] : null).filter(Boolean); if (!on.length) { cb.checked = true; return; } G.kinds = on; };
+        cb.onchange = () => { const on = [...setup.querySelectorAll('input')].map((x, i) => x.checked ? ['more', 'hilo', 'price', 'quiz'][i] : null).filter(Boolean); if (!on.length) { cb.checked = true; return; } G.kinds = on; };
         lab.appendChild(cb); lab.appendChild(document.createTextNode(t)); setup.appendChild(lab);
       });
       r.appendChild(setup);
@@ -296,6 +321,7 @@ export async function host() {
       go.appendChild(start);
       const cnt = el('span', 'sub'); cnt.id = 'count'; cnt.style.margin = '0'; go.appendChild(cnt);
       r.appendChild(go);
+      if (!MUSIC.started) { const mh = el('p', 'sub', '\ud83c\udfb5 Click anywhere to start the music'); mh.id = 'musicHint'; mh.style.margin = '14px 0 0'; mh.style.fontSize = '18px'; r.appendChild(mh); }
       if (EMU) { const a = el('a', null, 'local phone link'); a.href = localJoin; a.target = '_blank'; a.id = 'localJoin'; r.appendChild(a); }
       L.appendChild(r); main.appendChild(L);
     }
@@ -316,7 +342,7 @@ export async function host() {
     audio(); SFX.start();
     await poolP;
     if (POOL.length < 10) { toast('The cars haven\u2019t loaded. Refresh and try again.'); return; }
-    USED = new Set(); G.plan = plan(G.rounds, G.kinds); G.prices = {};
+    USED = new Set(); USED_Q = new Set(); G.plan = plan(G.rounds, G.kinds); G.prices = {};
     await update(R(code), { scores: null, last: null, answers: null, rounds: null });
     say('Right then, let\u2019s play What\u2019s The Price!');
     nextRound(1);
@@ -331,6 +357,7 @@ export async function host() {
     await update(R(code), { state: { phase: 'q', r: n, of: G.plan.length, secs, endsAt }, ['rounds/r' + n]: built.pub, last: null });
     drawQuestion(n, built.pub, secs, endsAt);
     say(pick(LINES.round[k]));
+    if (k === 'quiz') say(built.pub.q);
     const tick = () => {
       const left = (endsAt - now()) / 1000;
       if (left <= -0.8) return reveal(n);   /* a moment for answers sent on the buzzer */
@@ -340,7 +367,8 @@ export async function host() {
   }
   function drawQuestion(n, pub, secs, endsAt) {
     main.innerHTML = '';
-    const title = { more: 'Which costs more?', hilo: 'Higher or Lower?', price: 'What\u2019s the price?' }[pub.k];
+    MUSIC.mode('think');
+    const title = pub.k === 'quiz' ? 'Trivia' : TITLES[pub.k];
     const h = el('div', 'qhead');
     h.appendChild(el('span', 'tag', 'Round ' + n + ' of ' + G.plan.length));
     h.appendChild(el('h2', null, title));
@@ -350,16 +378,25 @@ export async function host() {
     const bar = el('div', 'bar timer'); bar.innerHTML = '<u></u>'; bar.id = 'tbar'; main.appendChild(bar);
     const carEl = (c, side) => {
       const box = el('div', 'car ' + side); box.id = 'car-' + side;
-      const ph = el('div', 'ph'); ph.style.setProperty('--bg', 'url("' + c.img.replace(/"/g, '%22') + '")');
-      const im = el('img'); im.src = c.img; im.alt = ''; ph.appendChild(im); box.appendChild(ph);
+      if (c.img) {
+        const ph = el('div', 'ph'); ph.style.setProperty('--bg', 'url("' + c.img.replace(/"/g, '%22') + '")');
+        const im = el('img'); im.src = c.img; im.alt = ''; ph.appendChild(im); box.appendChild(ph);
+      } else { box.classList.add('txtonly'); box.appendChild(el('div', 'big', c.t)); }
       const pr = el('div', 'price num'); pr.id = 'price-' + side; box.appendChild(pr);
       const t = el('div', 'txt');
-      if (pub.k === 'more') t.appendChild(el('div', 'letter', side.toUpperCase()));
-      const tt = el('div'); tt.appendChild(el('b', null, c.t)); tt.appendChild(el('span', null, c.sub || '')); t.appendChild(tt);
-      box.appendChild(t);
+      if (pub.k === 'more' || pub.k === 'quiz') t.appendChild(el('div', 'letter', side.toUpperCase()));
+      const tt = el('div'); if (c.img || pub.k !== 'quiz') tt.appendChild(el('b', null, c.t)); tt.appendChild(el('span', null, c.sub || '')); t.appendChild(tt);
+      if (c.t || c.sub) box.appendChild(t);
       return box;
     };
-    if (pub.k === 'more') {
+    if (pub.k === 'quiz' && pub.img) {
+      const s = el('div', 'solo'); s.appendChild(carEl({ img: pub.img }, 'q'));
+      const side = el('div', 'side'); side.id = 'side';
+      side.appendChild(el('div', 'quizq', pub.q));
+      ['a', 'b'].forEach((k) => { const o = el('div', 'qopt ' + k); o.id = 'qo-' + k; o.innerHTML = '<span class="letter">' + k.toUpperCase() + '</span>'; o.appendChild(el('b', null, pub[k].t)); o.appendChild(el('small')); side.appendChild(o); });
+      s.appendChild(side); main.appendChild(s);
+    } else if (pub.k === 'more' || pub.k === 'quiz') {
+      if (pub.k === 'quiz') main.appendChild(el('div', 'quizq top', pub.q));
       const p = el('div', 'pair'); p.appendChild(carEl(pub.a, 'a')); p.appendChild(carEl(pub.b, 'b')); main.appendChild(p);
     } else {
       const s = el('div', 'solo'); s.appendChild(carEl(pub.a, 'a'));
@@ -372,6 +409,7 @@ export async function host() {
       }
       s.appendChild(side); main.appendChild(s);
     }
+    if (pub.k === 'quiz' && (pub.img || pub.a.img || pub.b.img)) main.appendChild(el('div', 'credit', CREDIT));
     drawAnswered();
     const intro = el('div', 'intro');
     intro.innerHTML = '<span class="tag">Round ' + n + ' of ' + G.plan.length + '</span>';
@@ -407,11 +445,13 @@ export async function host() {
     const res = score(pub, prices, answers, st.secs, st.endsAt);
     const scores = { ...(G.room.scores || {}) }, last = {};
     ps.forEach((p) => { last[p.id] = res.pts[p.id] || 0; scores[p.id] = (scores[p.id] || 0) + last[p.id]; });
-    const upd = { 'state/phase': 'reveal', scores, last, ['rounds/r' + n + '/a/p']: prices.a };
+    const upd = { 'state/phase': 'reveal', scores, last };
+    if (pub.k === 'quiz') { upd['rounds/r' + n + '/ans'] = prices.ans; upd['rounds/r' + n + '/fact'] = prices.fact.slice(0, 240); }
+    else upd['rounds/r' + n + '/a/p'] = prices.a;
     if (res.fast) { upd['rounds/r' + n + '/f'] = res.fast; upd['rounds/r' + n + '/ft'] = res.ft; }
     if (pub.k === 'more') upd['rounds/r' + n + '/b/p'] = prices.b;
     await update(R(code), upd);
-    SFX.reveal();
+    SFX.reveal(); MUSIC.mode('party');
     drawReveal(pub, prices, answers, res, ps);
     if (res.fast) {
       const who = (ps.find((p) => p.id === res.fast) || {}).name || '';
@@ -420,7 +460,7 @@ export async function host() {
       if (Math.random() < 0.5) say(pick(['Fastest fingers goes to ' + who + '.', who + ' was quickest on the buzzer.', 'Lightning fingers from ' + who + '.']));
     }
     G.revealing = false;
-    schedule(() => showBoard(n), pub.k === 'price' ? 9000 : 7500);
+    schedule(() => showBoard(n), pub.k === 'price' || pub.k === 'quiz' ? 9000 : 7500);
   }
   function drawReveal(pub, prices, answers, res, ps) {
     const name = Object.fromEntries(ps.map((p) => [p.id, p.name]));
@@ -434,6 +474,15 @@ export async function host() {
         $('price-' + s).textContent = gbp(prices[s]);
         const v = el('div', 'votes', (s === 'a' ? va : vb) + ' vote' + ((s === 'a' ? va : vb) === 1 ? '' : 's')); box.appendChild(v);
       });
+    } else if (pub.k === 'quiz') {
+      const va = Object.values(answers).filter((a) => a.p === 'a').length, vb = Object.values(answers).filter((a) => a.p === 'b').length;
+      ['a', 'b'].forEach((s) => {
+        const v = (s === 'a' ? va : vb) + ' vote' + ((s === 'a' ? va : vb) === 1 ? '' : 's');
+        if ($('qo-' + s)) { $('qo-' + s).classList.add(s === res.right ? 'win' : 'lose'); $('qo-' + s).querySelector('small').textContent = v; }
+        else { const box = $('car-' + s); box.classList.add(s === res.right ? 'win' : 'lose'); box.appendChild(el('div', 'votes', v)); }
+      });
+      const fb = el('div', 'factbar', prices.fact);
+      if ($('side')) $('side').appendChild(fb); else { const q = main.querySelector('.quizq.top'); if (q) q.after(fb); else main.appendChild(fb); }
     } else if (pub.k === 'hilo') {
       $('car-a').classList.add('show'); $('price-a').textContent = gbp(prices.a);
       const vh = Object.values(answers).filter((a) => a.p === 'h').length, vl = Object.values(answers).filter((a) => a.p === 'l').length;
@@ -458,6 +507,7 @@ export async function host() {
     const right = Object.values(answers).filter((a) => a.p === res.right).length;
     const msg = !answered ? 'Nobody answered!' : right === ps.length && ps.length > 1 ? 'Everyone got it! \ud83c\udf89' : right === 0 ? 'Nobody got it! \ud83d\ude2c' : right + ' of ' + ps.length + ' got it right';
     const a = $('answered'); if (a) { a.className = 'result'; a.textContent = msg; }
+    if (pub.k === 'quiz') { say(prices.fact); return; }
     if (right === ps.length && ps.length > 1) say(pick(LINES.allRight));
     else if (answered && right === 0) say(pick(LINES.noneRight));
     else say(right + ' of you got it right.');
@@ -633,7 +683,7 @@ export async function phone() {
       return;
     }
     const head = el('div', 'qt'); head.appendChild(el('span', null, 'Round ' + st.r + ' of ' + (st.of || '?')));
-    head.appendChild(el('span', null, { more: 'Which costs more?', hilo: 'Higher or Lower?', price: 'Type the price' }[pub.k]));
+    head.appendChild(el('span', null, { more: 'Which costs more?', hilo: 'Higher or Lower?', price: 'Type the price', quiz: 'Trivia' }[pub.k]));
     main.appendChild(head);
     const bar = el('div', 'bar timer'); bar.innerHTML = '<u></u>'; main.appendChild(bar);
     const runBar = () => {
@@ -658,7 +708,8 @@ export async function phone() {
       catch (e) { delete myAns['r' + st.r + ':' + st.endsAt]; lastKey = ''; render(); }
     };
     const box = el('div', 'pick');
-    if (pub.k === 'more') {
+    if (pub.k === 'quiz') { const ask = el('div', 'askph'); ask.appendChild(el('b', 'qtext', pub.q)); main.appendChild(ask); }
+    if (pub.k === 'more' || pub.k === 'quiz') {
       ['a', 'b'].forEach((s) => {
         const b = el('button', s); b.type = 'button';
         b.appendChild(el('span', 'letter', s.toUpperCase())); b.appendChild(el('b', null, pub[s].t));
@@ -713,6 +764,7 @@ export async function phone() {
     else { em = '\u274c'; title = pick(['Not this time', 'Unlucky!', 'Nope!']); }
     w.innerHTML = '<div class="em">' + em + '</div>';
     w.appendChild(el('b', null, title));
+    if (pub.k === 'quiz' && pub.fact) line = pub.fact;
     if (line) w.appendChild(el('p', 'muted', line));
     w.appendChild(el('div', 'pts num', '+' + pts + ' pts'));
     if (pub.f === uid) w.appendChild(el('div', 'fastme', '\u26a1 Fastest fingers! (+' + FAST_BONUS + ' included)'));

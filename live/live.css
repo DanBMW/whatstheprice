@@ -111,6 +111,18 @@ body.tv{min-height:100vh;overflow:hidden}
 .intro .tag{font-size:22px;color:var(--ink)}
 .intro.out{opacity:0;transform:scale(1.04)}
 @keyframes introIn{from{opacity:0}to{opacity:1}}
+.quizq{font-size:clamp(28px,3vw,48px);font-weight:900;letter-spacing:-.02em;line-height:1.1}
+.quizq.top{margin:0 0 16px;text-align:center}
+.qopt{display:flex;align-items:center;gap:16px;border:4px solid var(--ink);border-radius:20px;padding:14px 18px;background:var(--card);font-size:clamp(22px,2.2vw,34px);transition:transform .3s,opacity .3s,box-shadow .3s}
+.qopt .letter{flex:none;width:56px;height:56px;border:4px solid var(--ink);border-radius:14px;display:grid;place-items:center;font-size:32px;font-weight:900}
+.qopt.a .letter{background:var(--or);color:#fff}.qopt.b .letter{background:var(--ye)}
+.qopt small{margin-left:auto;font-size:20px;color:var(--mute);font-weight:900;white-space:nowrap}
+.qopt.win{box-shadow:0 0 0 7px var(--gr);transform:scale(1.02)}.qopt.lose{opacity:.5}
+.car.txtonly{justify-content:center;background:var(--card)}
+.car.txtonly .big{flex:1;display:grid;place-items:center;text-align:center;padding:20px;font-size:clamp(40px,5vw,84px);font-weight:900;letter-spacing:-.03em;line-height:1}
+.car.q .ph{min-height:100%}
+.factbar{margin:0 auto 14px;max-width:min(1100px,92vw);background:var(--ye);border:4px solid var(--ink);border-radius:18px;padding:14px 24px;font-size:clamp(20px,2vw,30px);font-weight:900;text-align:center;animation:pop .45s .3s cubic-bezier(.2,1.6,.4,1) both;z-index:6}
+.credit{position:fixed;left:12px;bottom:4px;font-size:12px;color:var(--mute);font-weight:700}
 .ctrl{position:fixed;right:20px;bottom:18px;display:flex;gap:10px;opacity:.35;transition:opacity .2s}
 .ctrl:hover{opacity:1}
 .ctrl .btn{font-size:16px;padding:8px 16px}
@@ -154,6 +166,7 @@ body.ph{min-height:100dvh;touch-action:manipulation;-webkit-user-select:none;use
 .pick .big{font-size:34px;font-weight:900}
 .askph{text-align:center;margin:0 0 14px}
 .askph b{display:block;font-size:44px;letter-spacing:-.02em}
+.askph b.qtext{font-size:24px;line-height:1.15;margin:4px 0}
 .pricein{display:flex;align-items:center;gap:8px;border:4px solid var(--ink);border-radius:18px;background:#fff;padding:8px 16px;margin:0 0 14px}
 .pricein span{font-size:34px;font-weight:900;color:var(--mute)}
 .pricein input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:40px;font-weight:900;background:transparent}
