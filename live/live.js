@@ -199,13 +199,13 @@ function score(round, prices, answers, secs, endsAt) {
   return { pts, right, ...fastest(answers, (id) => answers[id].p === right, pts, endsAt, total) };
 }
 /* Fastest fingers (Dan, 22 Dec): +100 to the quickest right answer (Type the price: quickest within 10%) */
-const FAST_BONUS = 100;
+const FAST_BONUS = 100, LEAD = 2500;
 function fastest(answers, good, pts, endsAt, total) {
   const ok = Object.entries(answers).filter(([id, a]) => good(id) && typeof a.t === 'number').sort((x, y) => x[1].t - y[1].t);
   if (!ok.length) return {};
   const [id, a] = ok[0];
   pts[id] = (pts[id] || 0) + FAST_BONUS;
-  return { fast: id, ft: Math.max(0, Math.min(60000, Math.round(a.t - (endsAt - total)))) };
+  return { fast: id, ft: Math.max(0, Math.min(60000, Math.round(a.t - (endsAt - total - LEAD)))) };   /* from when the cars appeared */
 }
 
 /* =======================================================================================
@@ -312,7 +312,7 @@ export async function host() {
     const k = G.plan[n - 1], built = buildRound(k), secs = SECS[k];
     G.prices['r' + n] = built.prices;
     /* show it, give the voice a moment, then start the clock */
-    const lead = 2500, endsAt = Math.round(now() + lead + secs * 1000);
+    const endsAt = Math.round(now() + LEAD + secs * 1000);
     await update(R(code), { state: { phase: 'q', r: n, of: G.plan.length, secs, endsAt }, ['rounds/r' + n]: built.pub, last: null });
     drawQuestion(n, built.pub, secs, endsAt);
     say(pick(LINES.round[k]));
