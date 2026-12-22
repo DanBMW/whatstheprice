@@ -106,13 +106,27 @@ body.tv{min-height:100vh;overflow:hidden}
 @keyframes rise{from{transform:translateY(60px);opacity:0}to{transform:none;opacity:1}}
 .fast{position:fixed;left:34px;bottom:18px;background:var(--ink);color:var(--ye);border-radius:14px;padding:10px 20px;font-size:24px;font-weight:900;animation:pop .45s .4s cubic-bezier(.2,1.6,.4,1) both;z-index:5}
 .fastme{display:inline-block;margin-top:10px;background:var(--ink);color:var(--ye);border-radius:999px;padding:6px 14px;font-weight:900;font-size:15px}
+.intro{position:fixed;inset:0;z-index:20;background:var(--ink);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;animation:introIn .35s ease-out;transition:opacity .35s,transform .35s}
+.intro h1{margin:0;font-size:clamp(60px,9vw,150px);letter-spacing:-.04em;line-height:.95;text-align:center;color:var(--ye);animation:pop .5s .1s cubic-bezier(.2,1.6,.4,1) both}
+.intro .tag{font-size:22px;color:var(--ink)}
+.intro.out{opacity:0;transform:scale(1.04)}
+@keyframes introIn{from{opacity:0}to{opacity:1}}
 .ctrl{position:fixed;right:20px;bottom:18px;display:flex;gap:10px;opacity:.35;transition:opacity .2s}
 .ctrl:hover{opacity:1}
 .ctrl .btn{font-size:16px;padding:8px 16px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 20px;border-radius:12px;font-weight:800}
 
 /* ---------------- phones ---------------- */
-body.ph{min-height:100dvh}
+body.ph{min-height:100dvh;touch-action:manipulation;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+.ph button{touch-action:manipulation}
+.ph input{-webkit-user-select:text;user-select:text}
+.introph h1{font-size:40px;margin:14px 0 4px}
+.kpad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 12px}
+.kpad button{border:3px solid var(--ink);border-radius:16px;background:var(--card);font-size:30px;font-weight:900;height:clamp(54px,8.5dvh,72px);box-shadow:0 4px 0 rgba(20,18,14,.2)}
+.kpad button:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(20,18,14,.2);background:#ffe9b0}
+.kpad .del{background:#efe9dc}
+.lockin{min-height:64px}
+.pricein b{font-size:40px;font-weight:900;flex:1;min-width:0;overflow:hidden}
 .ph .top{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;font-size:18px}
 .ph .top .me{font-weight:900;font-size:15px;background:var(--card);border:2px solid var(--ink);border-radius:999px;padding:4px 12px}
 .ph main{padding:4px 16px 24px;max-width:520px;margin:0 auto}
@@ -131,7 +145,7 @@ body.ph{min-height:100dvh}
 .ph .qt{font-weight:900;font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:4px 0 8px;display:flex;justify-content:space-between}
 .ph .timer{margin:0 0 14px}
 .pick{display:grid;gap:14px}
-.pick button{border:4px solid var(--ink);border-radius:22px;padding:20px 16px;text-align:left;display:flex;align-items:center;gap:14px;min-height:118px;box-shadow:0 6px 0 rgba(20,18,14,.25)}
+.pick button{border:4px solid var(--ink);border-radius:22px;padding:20px 16px;text-align:left;display:flex;align-items:center;gap:14px;min-height:max(118px,30dvh);box-shadow:0 6px 0 rgba(20,18,14,.25)}
 .pick button:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(20,18,14,.25)}
 .pick .letter{flex:none;width:58px;height:58px;border:3px solid var(--ink);border-radius:14px;display:grid;place-items:center;font-size:34px;font-weight:900;background:var(--card);color:var(--ink)}
 .pick b{font-size:21px;line-height:1.15}

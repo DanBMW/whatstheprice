@@ -203,13 +203,16 @@ function score(round, prices, answers, secs, endsAt) {
   return { pts, right, ...fastest(answers, (id) => answers[id].p === right, pts, endsAt, total) };
 }
 /* Fastest fingers (Dan, 22 Dec): +100 to the quickest right answer (Type the price: quickest within 10%) */
-const FAST_BONUS = 100, LEAD = 2500;
+const FAST_BONUS = 100;
+/* Dan, 22 Dec: a 2 second title card before each round, then the cars */
+const INTRO = 2200;
+const TITLES = { more: 'Which costs more?', hilo: 'Higher or Lower?', price: 'What\u2019s the price?' };
 function fastest(answers, good, pts, endsAt, total) {
   const ok = Object.entries(answers).filter(([id, a]) => good(id) && typeof a.t === 'number').sort((x, y) => x[1].t - y[1].t);
   if (!ok.length) return {};
   const [id, a] = ok[0];
   pts[id] = (pts[id] || 0) + FAST_BONUS;
-  return { fast: id, ft: Math.max(0, Math.min(60000, Math.round(a.t - (endsAt - total - LEAD)))) };   /* from when the cars appeared */
+  return { fast: id, ft: Math.max(0, Math.min(60000, Math.round(a.t - (endsAt - total)))) };   /* from when the cars appeared */
 }
 
 /* =======================================================================================
@@ -324,7 +327,7 @@ export async function host() {
     const k = G.plan[n - 1], built = buildRound(k), secs = SECS[k];
     G.prices['r' + n] = built.prices;
     /* show it, give the voice a moment, then start the clock */
-    const endsAt = Math.round(now() + LEAD + secs * 1000);
+    const endsAt = Math.round(now() + INTRO + secs * 1000);
     await update(R(code), { state: { phase: 'q', r: n, of: G.plan.length, secs, endsAt }, ['rounds/r' + n]: built.pub, last: null });
     drawQuestion(n, built.pub, secs, endsAt);
     say(pick(LINES.round[k]));
@@ -370,6 +373,11 @@ export async function host() {
       s.appendChild(side); main.appendChild(s);
     }
     drawAnswered();
+    const intro = el('div', 'intro');
+    intro.innerHTML = '<span class="tag">Round ' + n + ' of ' + G.plan.length + '</span>';
+    intro.appendChild(el('h1', null, TITLES[pub.k]));
+    document.body.appendChild(intro);
+    setTimeout(() => { intro.classList.add('out'); setTimeout(() => intro.remove(), 400); }, Math.max(0, endsAt - secs * 1000 - now()));
     let last = null;
     const draw = () => {
       if (!$('clock')) return;
@@ -471,7 +479,7 @@ export async function host() {
       list.appendChild(r);
     });
     b.appendChild(list); main.appendChild(b);
-    schedule(() => nextRound(n + 1), 6000);
+    schedule(() => nextRound(n + 1), 4000);   /* Dan: a little shorter */
   }
   async function finish() {
     clearTimers();
@@ -598,8 +606,9 @@ export async function phone() {
     });
   }
   function render() {
-    const st = room.state || {}, key = st.phase + ':' + st.r + ':' + (st.phase === 'q' && ((room.answers || {})['r' + st.r] || {})[uid] ? 'done' : '');
-    if (key === lastKey && st.phase !== 'board' && st.phase !== 'reveal') return;
+    const st = room.state || {}, sc = (room.scores || {})[uid] || 0, ls = (room.last || {})[uid] || 0;
+    const key = st.phase + ':' + st.r + ':' + st.endsAt + ':' + (st.phase === 'q' && ((room.answers || {})['r' + st.r] || {})[uid] ? 'done' : '') + (st.phase === 'reveal' || st.phase === 'board' ? ':' + sc + ':' + ls + ':' + playersList(room).length : '');
+    if (key === lastKey) return;
     lastKey = key;
     main.innerHTML = '';
     if (st.phase === 'lobby') return waitScreen('\ud83d\ude97', 'You\u2019re in, ' + room.players[uid].name + '!', 'Watch the big screen. The game starts soon.');
@@ -615,6 +624,14 @@ export async function phone() {
   function question(st) {
     const pub = (room.rounds || {})['r' + st.r]; if (!pub) return waitScreen('\u23f3', 'Get ready\u2026', '');
     const done = ((room.answers || {})['r' + st.r] || {})[uid] || myAns['r' + st.r + ':' + st.endsAt];
+    const showAt = st.endsAt - st.secs * 1000;
+    if (!done && now() < showAt - 100) {
+      const w = el('div', 'panel wait introph'); w.appendChild(el('span', 'tag', 'Round ' + st.r + ' of ' + (st.of || '?')));
+      w.appendChild(el('h1', null, TITLES[pub.k])); w.appendChild(el('p', 'muted', 'Get ready\u2026'));
+      main.appendChild(w);
+      setTimeout(() => { lastKey = ''; render(); }, showAt - now());
+      return;
+    }
     const head = el('div', 'qt'); head.appendChild(el('span', null, 'Round ' + st.r + ' of ' + (st.of || '?')));
     head.appendChild(el('span', null, { more: 'Which costs more?', hilo: 'Higher or Lower?', price: 'Type the price' }[pub.k]));
     main.appendChild(head);
@@ -645,24 +662,38 @@ export async function phone() {
       ['a', 'b'].forEach((s) => {
         const b = el('button', s); b.type = 'button';
         b.appendChild(el('span', 'letter', s.toUpperCase())); b.appendChild(el('b', null, pub[s].t));
-        b.onclick = () => send({ p: s }); box.appendChild(b);
+        b.addEventListener('pointerdown', (e) => { e.preventDefault(); send({ p: s }); }); box.appendChild(b);
       });
     } else if (pub.k === 'hilo') {
       const ask = el('div', 'askph'); ask.appendChild(el('span', 'muted', pub.a.t + ': higher or lower than')); ask.appendChild(el('b', 'num', gbp(pub.ask)));
       main.appendChild(ask);
       [['h', '\u2191 Higher'], ['l', '\u2193 Lower']].forEach(([s, t]) => {
         const b = el('button', s); b.type = 'button'; b.appendChild(el('span', 'big', t));
-        b.onclick = () => send({ p: s }); box.appendChild(b);
+        b.addEventListener('pointerdown', (e) => { e.preventDefault(); send({ p: s }); }); box.appendChild(b);
       });
     } else {
       const ask = el('div', 'askph'); ask.appendChild(el('span', 'muted', 'What\u2019s the price of the ' + pub.a.t + '?')); main.appendChild(ask);
-      const f = el('form'); f.className = 'pick';
-      f.innerHTML = '<div class="pricein"><span>\u00a3</span><input id="pv" inputmode="numeric" autocomplete="off" placeholder="0" enterkeyhint="done"></div><button class="btn" type="submit">Lock it in</button>';
-      main.appendChild(f);
-      const inp = $('pv');
-      inp.oninput = () => { const d = inp.value.replace(/\D/g, '').slice(0, 7); inp.value = d ? (+d).toLocaleString('en-GB') : ''; };
-      f.onsubmit = (e) => { e.preventDefault(); const v = +inp.value.replace(/\D/g, ''); if (v > 0) send({ v }); };
-      setTimeout(() => inp.focus(), 50);
+      /* our own number pad (Dan, 22 Dec: the phone keyboard was clunky) */
+      let digits = '';
+      const shown = el('div', 'pricein'); shown.innerHTML = '<span>\u00a3</span><b class="num" id="pv">0</b>';
+      main.appendChild(shown);
+      const pad = el('div', 'kpad');
+      const draw = () => { $('pv').textContent = digits ? (+digits).toLocaleString('en-GB') : '0'; lock.disabled = !digits; };
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', '\u232b'].forEach((k) => {
+        const b = el('button', k === '\u232b' ? 'del' : '', k); b.type = 'button';
+        b.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          if (k === '\u232b') digits = digits.slice(0, -1);
+          else if (!(k.startsWith('0') && !digits)) digits = (digits + k).slice(0, 7);
+          if (navigator.vibrate) navigator.vibrate(8);
+          draw();
+        });
+        pad.appendChild(b);
+      });
+      main.appendChild(pad);
+      const lock = el('button', 'btn lockin', 'Lock it in'); lock.type = 'button';
+      lock.onclick = () => { if (digits) send({ v: +digits }); };
+      main.appendChild(lock); draw();
       return;
     }
     main.appendChild(box);
