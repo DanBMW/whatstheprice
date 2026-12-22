@@ -26,6 +26,7 @@ const within = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(()
 const get = (r) => within(rawGet(r), 8000);
 const set = (r, v) => within(rawSet(r, v), 8000);
 const update = (r, v) => within(rawUpdate(r, v), 10000);
+import { LIFE as BONUS_LIFE, DUELS as BONUS_DUELS } from './more-bonus.js?v=1';
 import { STOCK, STOCK_BY, loadStock, details, pickDaily, rankWeekly, rankStarters, isoWeek, hash, ukDate, forSale, hasPhotos } from './price-it-stock.js';
 
 const FB_CONFIG = { apiKey: 'AIzaSyB3OT3aCyLYlQ3STi94HrgSHUZzf6v8T3E', authDomain: 'forecourt-1b6bc.firebaseapp.com', databaseURL: 'https://forecourt-1b6bc-default-rtdb.europe-west1.firebasedatabase.app', projectId: 'forecourt-1b6bc', storageBucket: 'forecourt-1b6bc.firebasestorage.app', messagingSenderId: '1073459223252', appId: '1:1073459223252:web:d65abed953fc641fc7b941' };
@@ -1548,7 +1549,53 @@ function moreDraw() {
   $('mScore').textContent = MORE.score; $('mStreak').textContent = MORE.streak;
   $('mStrikes').innerHTML = [0, 1, 2].map((i) => '<i class="' + (i < MORE.strikes ? 'on' : '') + '">\u2715</i>').join('');
 }
+/* Bonus rounds (Dan, 22 Dec): about every fifth pair is a car against everyday life (a year's pay,
+   a wedding, a year at Eton) or a famous record fight (a banana vs a LaFerrari). See more-bonus.js. */
+function bonusCard(it, side) {
+  const b = el('button', 'mcar bonus'); b.type = 'button'; b.dataset.side = side;
+  const im = el('img'); im.alt = ''; im.src = it.img; im.loading = 'eager'; b.appendChild(im);
+  const t = el('div', 'mtxt'); t.appendChild(el('b', null, it.t)); t.appendChild(el('span', null, it.sub || ''));
+  if (it.credit) t.appendChild(el('small', 'mcred', it.credit));
+  b.appendChild(t); b.appendChild(el('div', 'mprice num', '\u00a3???'));
+  return b;
+}
+function bonusPick() {
+  MORE.bonusUsed = MORE.bonusUsed || [];
+  const opts = [];
+  BONUS_LIFE.forEach((x, i) => { if (!MORE.bonusUsed.includes('l' + i)) opts.push(['l', i]); });
+  BONUS_DUELS.forEach((x, i) => { if (!MORE.bonusUsed.includes('d' + i)) opts.push(['d', i]); });
+  for (let n = 0; n < 6 && opts.length; n++) {
+    const [k, i] = opts.splice(Math.floor(Math.random() * opts.length), 1)[0];
+    if (k === 'd') {
+      MORE.bonusUsed.push('d' + i); const d = BONUS_DUELS[i], flip = Math.random() < 0.5;
+      const items = flip ? [d.b, d.a] : [d.a, d.b], win = (d.ans === 'a') !== flip ? 0 : 1;
+      return { items, shows: items.map((x) => x.show), win, fact: d.fact };
+    }
+    /* a forecourt car close enough in price to make it a real question (5-40% apart) */
+    const life = BONUS_LIFE[i], recent = new Set(MORE.recent);
+    const near = MORE.pool.filter((c) => !recent.has(c.key)).filter((c) => { const g = Math.abs(c.price - life.price) / Math.min(c.price, life.price); return g >= 0.05 && g <= 0.4; });
+    if (!near.length) continue;
+    MORE.bonusUsed.push('l' + i);
+    const car = near[Math.floor(Math.random() * near.length)], flip = Math.random() < 0.5;
+    const items = flip ? [life, car] : [car, life], prices = items.map((x) => x.price);
+    return { items, prices, shows: prices.map(money), win: prices[0] >= prices[1] ? 0 : 1, fact: life.fact, car };
+  }
+  return null;
+}
 function moreRound() {
+  MORE.n = (MORE.n || 0) + 1;
+  const bonus = MORE.n % 5 === 0 ? bonusPick() : null;
+  if (bonus) {
+    MORE.pair = null; MORE.bonus = bonus; MORE.busy = false;
+    if (bonus.car) { MORE.recent.push(bonus.car.key); MORE.recent = MORE.recent.slice(-16); }
+    const box = $('mPair'); box.innerHTML = '';
+    const cards = bonus.items.map((it, i) => (it.key ? moreCard(it, i) : bonusCard(it, i)));
+    box.append(el('div', 'mbonus', '\ud83c\udf81 Bonus round'), cards[0], el('div', 'mvs', 'or'), cards[1]);
+    cards.forEach((c) => { c.onclick = () => morePickSide(+c.dataset.side); });
+    countdown('mTimer', MORE_SECS, 's-more', () => morePickSide(-1));
+    return;
+  }
+  MORE.bonus = null;
   const [a, b] = morePick(); MORE.pair = [a, b]; MORE.busy = false;
   MORE.recent.push(a.key, b.key); MORE.recent = MORE.recent.slice(-16);
   const box = $('mPair'); box.innerHTML = '';
@@ -1567,10 +1614,17 @@ function countUp(node, to) {
 function morePickSide(side) {
   if (!MORE || MORE.busy || MORE.over) return;
   MORE.busy = true; stopCountdown('mTimer');
-  const timedOut = side < 0, [a, b] = MORE.pair;
-  const right = !timedOut && MORE.pair[side].price >= MORE.pair[1 - side].price;
+  const timedOut = side < 0, B = MORE.bonus;
+  const [a, b] = B ? [{ price: B.win === 0 ? 1 : 0 }, { price: B.win === 1 ? 1 : 0 }] : MORE.pair;
+  const right = !timedOut && (B ? side === B.win : MORE.pair[side].price >= MORE.pair[1 - side].price);
   const cards = $('mPair').querySelectorAll('.mcar');
-  cards.forEach((c, i) => { countUp(c.querySelector('.mprice'), MORE.pair[i].price); c.classList.add('shown'); });
+  cards.forEach((c, i) => {
+    if (!B) countUp(c.querySelector('.mprice'), MORE.pair[i].price);
+    else if (B.prices) countUp(c.querySelector('.mprice'), B.prices[i]);
+    else c.querySelector('.mprice').textContent = B.shows[i];
+    c.classList.add('shown');
+  });
+  if (B && B.fact) setTimeout(() => toast(B.fact, 2600), 500);
   if (timedOut) { const w = a.price >= b.price ? 0 : 1; cards[w].classList.add('win'); cards[1 - w].classList.add('other'); toast('⏰ Time’s up! That’s a strike.', 1600); }
   else { cards[side].classList.add(right ? 'win' : 'lose'); cards[1 - side].classList.add(right ? 'other' : 'win'); }
   if (right) {
@@ -1582,7 +1636,7 @@ function morePickSide(side) {
   }
   moreDraw();
   ga('pi_more_answer', { right, score: MORE.score });
-  setTimeout(() => { if (!MORE) return; if (MORE.strikes >= 3) moreOver(); else moreRound(); }, right ? 1300 : 1900);
+  setTimeout(() => { if (!MORE) return; if (MORE.strikes >= 3) moreOver(); else moreRound(); }, B ? 3300 : right ? 1300 : 1900);
 }
 function moreOver() {
   MORE.over = true; stopCountdown('mTimer'); $('mTimer').hidden = true;
