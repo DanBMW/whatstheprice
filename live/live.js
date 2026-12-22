@@ -40,9 +40,13 @@ async function connect() {
     A.connectAuthEmulator(A.getAuth(app), 'http://127.0.0.1:9099', { disableWarnings: true });
   }
   onValue(ref(db, '.info/serverTimeOffset'), (s) => { offset = s.val() || 0; });
-  const u = await ensureSignedIn(app);
+  const u = await within(ensureSignedIn(app), 12000, 'sign-in');
   uid = u && u.uid;
   if (!uid) throw new Error('no sign-in');
+}
+/* nothing waits forever (Dan's laptop sat on "Setting up the room" on 22 Dec) */
+function within(p, ms, what) {
+  return Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(what + ' took too long')), ms))]);
 }
 const now = () => Date.now() + offset;
 const R = (code, path) => ref(db, 'pi/live/' + code + (path ? '/' + path : ''));
@@ -214,24 +218,32 @@ function fastest(answers, good, pts, endsAt, total) {
 export async function host() {
   document.body.className = 'tv';
   const main = $('main');
+  const retry = (why) => {
+    main.innerHTML = '';
+    main.appendChild(el('p', 'sub', why + ' Trying again in a few seconds\u2026')).style.fontSize = '26px';
+    const b = el('button', 'btn', 'Try now'); b.type = 'button'; b.onclick = () => location.reload(); main.appendChild(b);
+    setTimeout(() => location.reload(), 8000);
+  };
   main.innerHTML = '<p class="sub" style="font-size:26px">Setting up the room\u2026</p>';
-  try { await connect(); } catch (e) { main.innerHTML = '<p class="sub">Couldn\u2019t connect. Check the internet and refresh.</p>'; return; }
+  try { await connect(); } catch (e) { console.warn('Live:', e); return retry('Couldn\u2019t connect (' + e.message + ').'); }
   const poolP = loadPool();
 
   /* a room code: kept for this tab so a refresh carries on with the same room */
   let code = sessionStorage.getItem('liveCode');
   if (code) {
-    const r = (await get(R(code))).val();
-    if (!r || r.host !== uid) code = null;
+    try { const r = (await within(get(R(code)), 8000, 'room check')).val(); if (!r || r.host !== uid) code = null; } catch (e) { code = null; }
   }
   if (!code) {
     for (let i = 0; i < 20 && !code; i++) {
       const c = Array.from({ length: 4 }, () => pick(LETTERS.split(''))).join('');
-      const r = (await get(R(c))).val();
-      if (r && r.ts > now() - 6 * 3600e3) continue;
-      try { await set(R(c), { host: uid, ts: serverTimestamp(), state: { phase: 'lobby', r: 0 } }); code = c; } catch (e) {}
+      try {
+        const r = (await within(get(R(c)), 8000, 'room check')).val();
+        if (r && r.ts > now() - 6 * 3600e3) continue;
+        await within(set(R(c), { host: uid, ts: serverTimestamp(), state: { phase: 'lobby', r: 0 } }), 8000, 'opening the room');
+        code = c;
+      } catch (e) { console.warn('Live:', e); if (/took too long/.test(e.message)) break; }
     }
-    if (!code) { main.innerHTML = '<p class="sub">Couldn\u2019t open a room. Refresh to try again.</p>'; return; }
+    if (!code) return retry('Couldn\u2019t open a room.');
     sessionStorage.setItem('liveCode', code);
   }
   $('code').innerHTML = 'Join at <b>whatstheprice.co.uk/play</b> &nbsp;\u00b7&nbsp; code <b>' + code + '</b>';
