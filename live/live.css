@@ -29,6 +29,7 @@ body.tv{min-height:100vh;overflow:hidden}
 .qrbox{background:var(--card);border:3px solid var(--ink);border-radius:24px;padding:26px;display:flex;flex-direction:column;align-items:center;gap:14px;align-self:start}
 .qrbox svg{width:100%;height:auto;display:block}
 .qrbox p{margin:0;text-align:center;font-size:20px;font-weight:700}
+.qrbox .wifi{background:var(--ye);border:3px solid var(--ink);border-radius:12px;padding:8px 12px;font-size:18px;font-weight:900}
 .qrbox .big{font-size:56px;font-weight:900;letter-spacing:.16em}
 .lobby h1{font-size:clamp(40px,5vw,78px);line-height:.95;margin:6px 0 10px;letter-spacing:-.03em}
 .lobby h1 em{font-style:normal;color:var(--or)}

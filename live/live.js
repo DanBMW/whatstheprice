@@ -299,6 +299,7 @@ export async function host() {
       q.appendChild(el('p', null, 'Scan with your phone camera'));
       q.appendChild(el('p', 'muted', 'or go to whatstheprice.co.uk/play'));
       q.appendChild(el('p', 'big', code));
+      q.appendChild(el('p', 'wifi', '\ud83d\udcf6 Not loading? You may need to turn your WiFi off to join the game!'));   /* Dan, 22 Dec: work WiFi blocks the new domain */
       L.appendChild(q);
       const r = el('div');
       r.innerHTML = '<span class="tag">Live party game</span><h1>What\u2019s The <em>Price?</em></h1>' +
