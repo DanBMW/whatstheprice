@@ -1,5 +1,5 @@
 /* What's The Price? Live (Dan, 22 Dec 2026): a party game for up to 15 people.
- * The big screen (/live/) hosts a room; phones scan the QR, open /play/?r=CODE, enter a name and
+ * The big screen (/live/) hosts a room; phones scan the QR, open /live/join/?r=CODE (or type /join, /play), enter a name and
  * answer each round. Three kinds of round, mixed:
  *   more  - Which costs more? Car A or car B.
  *   hilo  - Higher or Lower? Is the car's price higher or lower than the one shown?
@@ -267,9 +267,10 @@ export async function host() {
     if (!code) return retry('Couldn\u2019t open a room.');
     sessionStorage.setItem('liveCode', code);
   }
-  $('code').innerHTML = 'Join at <b>whatstheprice.co.uk/play</b> &nbsp;\u00b7&nbsp; code <b>' + code + '</b>';
-  const joinUrl = 'https://whatstheprice.co.uk/play/?r=' + code + (EMU ? '' : '');
-  const localJoin = location.origin + '/play/?r=' + code + (EMU ? '&emu=1' : '');
+  $('code').innerHTML = 'Join at <b>whatstheprice.co.uk/join</b> &nbsp;\u00b7&nbsp; code <b>' + code + '</b>';
+  /* under /live/: work WiFi filters let /live/ through but block /play/ (Dan, 22 Dec) */
+  const joinUrl = 'https://whatstheprice.co.uk/live/join/?r=' + code;
+  const localJoin = location.origin + '/live/join/?r=' + code + (EMU ? '&emu=1' : '');
 
   const G = { room: null, rounds: 10, kinds: ['more', 'hilo', 'price', 'quiz'], plan: [], prices: {}, timer: null, auto: null, paused: false, seen: new Set(), revealing: false };
   onValue(R(code), (s) => {
@@ -297,7 +298,7 @@ export async function host() {
       const qr = window.qrcode(0, 'M'); qr.addData(joinUrl); qr.make();
       q.innerHTML = qr.createSvgTag({ cellSize: 8, margin: 1, scalable: true });
       q.appendChild(el('p', null, 'Scan with your phone camera'));
-      q.appendChild(el('p', 'muted', 'or go to whatstheprice.co.uk/play'));
+      q.appendChild(el('p', 'muted', 'or go to whatstheprice.co.uk/join'));
       q.appendChild(el('p', 'big', code));
       q.appendChild(el('p', 'wifi', '\ud83d\udcf6 Not loading? You may need to turn your WiFi off to join the game!'));   /* Dan, 22 Dec: work WiFi blocks the new domain */
       L.appendChild(q);
@@ -636,7 +637,7 @@ export async function phone() {
       try { await set(R(c, 'players/' + uid), { name: n, ts: serverTimestamp() }); }
       catch (err) { return ($('jErr').textContent = 'Couldn\u2019t join. Try again.'); }
       localStorage.setItem('liveName', n);
-      code = c; history.replaceState(null, '', '/play/?r=' + c + (EMU ? '&emu=1' : ''));
+      code = c; history.replaceState(null, '', location.pathname + '?r=' + c + (EMU ? '&emu=1' : ''));
       listen();
     };
   }
