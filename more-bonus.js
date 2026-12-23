@@ -3,7 +3,8 @@
  *  LIFE  - a forecourt car against an everyday-life cost in pounds. The car is picked so the two
  *          are close enough to be a real question.
  *  DUELS - famous record prices: art and auction cars. Shown in the currency they sold in.
- * Every figure is real and was checked on 22 Dec 2026 (source in `src`). Photos are freely licensed
+ * Items with `emo` instead of `img` have no freely licensed photo, so the card shows an emoji.
+ * Every figure is real and was checked on 22-23 Dec 2026 (source in `src`). Photos are freely licensed
  * from Wikimedia Commons and credited on the card. Keep new ones to well-documented prices.
  */
 const F = (file) => 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(file) + '?width=900';
@@ -14,7 +15,15 @@ export const LIFE = [
   { t: 'An average UK wedding', sub: 'Weddings in 2025', price: 21990, img: F('Wedding_cake_with_pillar_supports,_2009.jpg'),
     credit: 'Photo: shine oa, CC BY 2.0', fact: 'The average UK wedding cost \u00a321,990, about \u00a3272 per guest.', src: 'Hitched Wedding Industry Report, Jan 2026' },
   { t: 'A year at Eton', sub: 'School fees 2025/26, with VAT', price: 63299, img: F('MK17792_Eton_College_Chapel.jpg'),
-    credit: 'Photo: Martin Kraft, CC BY-SA 3.0', fact: 'Eton charges \u00a321,099.60 a term with VAT, three terms a year. Before uniform and extras.', src: 'etoncollege.com fees page' }
+    credit: 'Photo: Martin Kraft, CC BY-SA 3.0', fact: 'Eton charges \u00a321,099.60 a term with VAT, three terms a year. Before uniform and extras.', src: 'etoncollege.com fees page' },
+  { t: 'An MP\u2019s salary for a year', sub: 'Basic pay from April 2026', price: 98599, img: F('Big_Ben_from_the_Westminster_Bridge.jpg'),
+    credit: 'Photo: Ryan Schwark, CC0', fact: 'MPs are paid \u00a398,599 a year from April 2026, before expenses.', src: 'IPSA, MPs\u2019 pay 2026-27' },
+  { t: 'A full state pension for a year', sub: 'New state pension, 2026/27', price: 12548, emo: '\ud83d\udc75',
+    fact: 'The full new state pension is \u00a3241.30 a week, about \u00a312,548 a year.', src: 'GOV.UK, state pension rates 2026/27' },
+  { t: 'A year\u2019s rent', sub: 'Average UK private rent, Oct 2026', price: 16932, emo: '\ud83d\udd11',
+    fact: 'Average UK rent was \u00a31,411 a month in October 2026. That\u2019s \u00a316,932 a year.', src: 'ONS Price Index of Private Rents, Nov 2026' },
+  { t: 'A typical student loan', sub: 'Average balance when repayments start, England', price: 47730, emo: '\ud83c\udf93',
+    fact: 'The average English student starts repaying with \u00a347,730 owed.', src: 'Student Loans Company, 2025-26' }
 ];
 
 export const DUELS = [
@@ -32,5 +41,59 @@ export const DUELS = [
     ans: 'b', fact: 'The Mercedes made \u20ac135m (about $143m), the most ever paid for a car.' },
   { a: { t: 'Salvator Mundi, by Leonardo da Vinci', sub: 'Sold 2017', img: F('Leonardo_da_Vinci,_Salvator_Mundi,_c.1500,_oil_on_walnut,_45.4_\u00d7_65.6_cm.jpg'), show: '$450.3m', credit: 'Wikimedia Commons' },
     b: { t: '1955 Mercedes-Benz 300 SLR Uhlenhaut Coup\u00e9', sub: 'Sold 2022 (pictured: the 300 SLR racer)', img: F('Mercedes-Benz_300_SLR_1955.jpg'), show: '\u20ac135m', credit: 'Wikimedia Commons' },
-    ans: 'a', fact: 'Salvator Mundi is the most expensive painting ever sold, over three times the Mercedes.' }
+    ans: 'a', fact: 'Salvator Mundi is the most expensive painting ever sold, over three times the Mercedes.' },
+  { a: { t: 'Stan, a T. rex skeleton', sub: 'Sold at Christie’s, 2020', show: '$31.8m', img: F('Stan_BHI3033.jpg'), credit: 'Photo: Tkracinski, CC BY-SA 4.0' },
+    b: { t: 'Fangio’s 1956 Ferrari 290 MM', sub: 'Sold 2015', show: '$28.1m', emo: '\ud83c\udfce️' },
+    ans: 'a', fact: 'The T. rex beat Fangio’s Ferrari by about $3.7m.' },
+  { a: { t: 'Apex, a stegosaurus skeleton', sub: 'Sold at Sotheby’s, 2024', show: '$44.6m', img: F('Apex_(dinosaur).jpg'), credit: 'Photo: DraconicDark, CC BY-SA 4.0' },
+    b: { t: '1962 Ferrari 250 GTO', sub: 'Sold 2023, the Ferrari record (pictured: another GTO)', show: '$51.7m', img: F('1962_Ferrari_250_GTO_SP25.jpg'), credit: 'Wikimedia Commons' },
+    ans: 'b', fact: 'Close! The GTO made $51.7m, about $7m more than the stegosaurus.' },
+  { a: { t: 'Dorothy’s ruby slippers', sub: 'From The Wizard of Oz, sold 2024 (pictured: the Smithsonian pair)', show: '$32.5m', img: F("Dorothy's_Ruby_Slippers,_Wizard_of_Oz_1938.jpg"), credit: 'Photo: dbking, CC BY 2.0' },
+    b: { t: 'Stan, a T. rex skeleton', sub: 'Sold at Christie’s, 2020', show: '$31.8m', img: F('Stan_BHI3033.jpg'), credit: 'Photo: Tkracinski, CC BY-SA 4.0' },
+    ans: 'a', fact: 'A pair of shoes beat a whole T. rex, by $700,000.' },
+  { a: { t: 'Babe Ruth’s “called shot” shirt', sub: 'Worn in the 1932 World Series, sold 2024', show: '$24.1m', img: F('Babe_Ruth,_1933.jpg'), credit: 'Photo: Charles M. Conlon, public domain' },
+    b: { t: 'McLaren F1', sub: 'Sold 2021', show: '$20.5m', img: F('1996_McLaren_F1_Chassis_No_63_6.1_Front.jpg'), credit: 'Wikimedia Commons' },
+    ans: 'a', fact: 'A sweaty old baseball shirt beat a McLaren F1 by $3.6m.' },
+  { a: { t: 'A Pikachu Pokémon card', sub: 'Logan Paul’s Pikachu Illustrator, sold 2026', show: '$16.5m', emo: '⚡' },
+    b: { t: 'Steve McQueen’s Porsche 917K', sub: 'From the film Le Mans, sold 2017 (pictured: a Gulf 917K)', show: '$14.1m', img: F('1970_Porsche_917K_Gulf.jpg'), credit: 'Photo: MrWalkr, CC BY-SA 4.0' },
+    ans: 'a', fact: 'One Pokémon card beat a Le Mans legend by over $2m. Logan Paul paid $5.3m for it in 2021.' },
+  { a: { t: 'Jane Birkin’s own Birkin bag', sub: 'The very first one, sold 2025', show: '€8.6m', emo: '\ud83d\udc5c' },
+    b: { t: 'James Bond’s Aston Martin DB5', sub: 'Sold 2019 (pictured: a DB5)', show: '$6.4m', img: F('Aston_Martin_DB5_(Skyfall).jpg'), credit: 'Wikimedia Commons' },
+    ans: 'a', fact: 'The bag made €8.6m (about $10m). That’s more than one and a half Bond cars.' },
+  { a: { t: 'One tiny stamp', sub: 'British Guiana 1c magenta, 1856. Sold 2021', show: '$8.3m', img: F('British_Guiana_1856_1c_magenta_stamp.jpg'), credit: 'Public domain' },
+    b: { t: 'Kurt Cobain’s Unplugged guitar', sub: 'Sold 2020', show: '$6.0m', emo: '\ud83c\udfb8' },
+    ans: 'a', fact: 'A stamp smaller than your thumb beat Kurt Cobain’s guitar by $2.3m.' },
+  { a: { t: 'One gold coin', sub: 'A 1933 Double Eagle $20 coin, sold 2021', show: '$18.9m', img: F('Specimen1Obv.jpg'), credit: 'Photo: US Mint, public domain' },
+    b: { t: 'A Mickey Mantle baseball card', sub: '1952 Topps, sold 2022', show: '$12.6m', emo: '⚾' },
+    ans: 'a', fact: 'One $20 gold coin sold for $18.9m, the most ever paid for a coin.' },
+  { a: { t: 'A copy of the US Constitution', sub: 'A 1787 first printing, sold 2021 (pictured: the signed original)', show: '$43.2m', img: F('Constitution_of_the_United_States,_page_1.jpg'), credit: 'Public domain' },
+    b: { t: '1954 Mercedes W196 R Streamliner', sub: 'Fangio’s F1 car, sold 2025', show: '€51.2m', emo: '\ud83c\udfce️' },
+    ans: 'b', fact: 'The Mercedes made €51.2m (about $53m), ahead of the Constitution’s $43.2m.' },
+  { a: { t: 'Banksy’s shredded painting', sub: '“Love is in the Bin”, sold 2021', show: '£18.6m', emo: '\ud83c\udfa8' },
+    b: { t: '1954 Mercedes W196', sub: 'Fangio’s F1 car, sold 2013 (pictured: a W196)', show: '£19.6m', img: F('KlingK-MB-W196-1976.jpg'), credit: 'Photo: Lothar Spurzem, CC BY-SA 2.0 de' },
+    ans: 'b', fact: 'Fangio’s Mercedes made £19.6m. The shredded Banksy was £1m behind.' },
+  { a: { t: 'A JPEG', sub: 'Beeple’s NFT “Everydays”, sold 2021', show: '$69.3m', emo: '\ud83d\uddbc️' },
+    b: { t: 'A 1930 painting by Piet Mondrian', sub: 'Sold 2022 (pictured: a Mondrian from 1930)', show: '$51m', img: F('Piet_Mondriaan,_1930_-_Mondrian_Composition_II_in_Red,_Blue,_and_Yellow.jpg'), credit: 'Wikimedia Commons' },
+    ans: 'a', fact: 'A JPEG beat a real Mondrian by $18m. 2021 was a strange year.' },
+  { a: { t: 'Shakespeare’s First Folio', sub: 'A 1623 copy, sold 2020', show: '$9.98m', img: F('William_Shakespeare_-_First_Folio_1623.jpg'), credit: 'Public domain' },
+    b: { t: 'Michael Jordan’s match shirt', sub: 'Worn in the 1998 NBA Finals, sold 2022', show: '$10.1m', emo: '\ud83c\udfc0' },
+    ans: 'b', fact: 'Jordan’s shirt won by just $120,000.' },
+  { a: { t: 'Kurt Cobain’s Unplugged guitar', sub: 'Sold 2020', show: '$6.0m', emo: '\ud83c\udfb8' },
+    b: { t: 'A banana, duct-taped to a wall', sub: 'Maurizio Cattelan’s “Comedian”, sold 2024', show: '$6.2m', img: F('Cavendish_Banana_DS.jpg'), credit: 'Photo: Augustus Binu, CC BY-SA 3.0' },
+    ans: 'b', fact: 'The banana beat Cobain’s guitar by about $200,000.' },
+  { a: { t: 'Apex, a stegosaurus skeleton', sub: 'Sold at Sotheby’s, 2024', show: '$44.6m', img: F('Apex_(dinosaur).jpg'), credit: 'Photo: DraconicDark, CC BY-SA 4.0' },
+    b: { t: 'A copy of the US Constitution', sub: 'A 1787 first printing, sold 2021 (pictured: the signed original)', show: '$43.2m', img: F('Constitution_of_the_United_States,_page_1.jpg'), credit: 'Public domain' },
+    ans: 'a', fact: 'The stegosaurus won by $1.4m.' },
+  { a: { t: 'A Pikachu Pokémon card', sub: 'Logan Paul’s Pikachu Illustrator, sold 2026', show: '$16.5m', emo: '⚡' },
+    b: { t: 'One gold coin', sub: 'A 1933 Double Eagle $20 coin, sold 2021', show: '$18.9m', img: F('Specimen1Obv.jpg'), credit: 'Photo: US Mint, public domain' },
+    ans: 'b', fact: 'The coin won, but the Pokémon card wasn’t far behind.' },
+  { a: { t: 'Dorothy’s ruby slippers', sub: 'From The Wizard of Oz, sold 2024 (pictured: the Smithsonian pair)', show: '$32.5m', img: F("Dorothy's_Ruby_Slippers,_Wizard_of_Oz_1938.jpg"), credit: 'Photo: dbking, CC BY 2.0' },
+    b: { t: 'Babe Ruth’s “called shot” shirt', sub: 'Worn in the 1932 World Series, sold 2024', show: '$24.1m', img: F('Babe_Ruth,_1933.jpg'), credit: 'Photo: Charles M. Conlon, public domain' },
+    ans: 'a', fact: 'Dorothy’s slippers beat Babe Ruth’s shirt by over $8m.' },
+  { a: { t: 'A JPEG', sub: 'Beeple’s NFT “Everydays”, sold 2021', show: '$69.3m', emo: '\ud83d\uddbc️' },
+    b: { t: '1955 Mercedes-Benz 300 SLR Uhlenhaut Coupé', sub: 'Sold 2022 (pictured: the 300 SLR racer)', show: '€135m', img: F('Mercedes-Benz_300_SLR_1955.jpg'), credit: 'Wikimedia Commons' },
+    ans: 'b', fact: 'The Mercedes made €135m (about $143m), twice the JPEG.' },
+  { a: { t: 'A 1930 painting by Piet Mondrian', sub: 'Sold 2022 (pictured: a Mondrian from 1930)', show: '$51m', img: F('Piet_Mondriaan,_1930_-_Mondrian_Composition_II_in_Red,_Blue,_and_Yellow.jpg'), credit: 'Wikimedia Commons' },
+    b: { t: '1962 Ferrari 250 GTO', sub: 'Sold 2023 (pictured: another GTO)', show: '$51.7m', img: F('1962_Ferrari_250_GTO_SP25.jpg'), credit: 'Wikimedia Commons' },
+    ans: 'b', fact: 'So close! The Mondrian set a record in 2022, then a GTO beat it by $700,000 a year later.' }
 ];

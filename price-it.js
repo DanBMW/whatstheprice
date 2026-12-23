@@ -26,7 +26,7 @@ const within = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(()
 const get = (r) => within(rawGet(r), 8000);
 const set = (r, v) => within(rawSet(r, v), 8000);
 const update = (r, v) => within(rawUpdate(r, v), 10000);
-import { LIFE as BONUS_LIFE, DUELS as BONUS_DUELS } from './more-bonus.js?v=1';
+import { LIFE as BONUS_LIFE, DUELS as BONUS_DUELS } from './more-bonus.js?v=2';
 import { STOCK, STOCK_BY, loadStock, details, pickDaily, rankWeekly, rankStarters, isoWeek, hash, ukDate, forSale, hasPhotos } from './price-it-stock.js';
 
 const FB_CONFIG = { apiKey: 'AIzaSyB3OT3aCyLYlQ3STi94HrgSHUZzf6v8T3E', authDomain: 'forecourt-1b6bc.firebaseapp.com', databaseURL: 'https://forecourt-1b6bc-default-rtdb.europe-west1.firebasedatabase.app', projectId: 'forecourt-1b6bc', storageBucket: 'forecourt-1b6bc.firebasestorage.app', messagingSenderId: '1073459223252', appId: '1:1073459223252:web:d65abed953fc641fc7b941' };
@@ -1553,7 +1553,8 @@ function moreDraw() {
    a wedding, a year at Eton) or a famous record fight (a banana vs a LaFerrari). See more-bonus.js. */
 function bonusCard(it, side) {
   const b = el('button', 'mcar bonus'); b.type = 'button'; b.dataset.side = side;
-  const im = el('img'); im.alt = ''; im.src = it.img; im.loading = 'eager'; b.appendChild(im);
+  if (it.img) { const im = el('img'); im.alt = ''; im.src = it.img; im.loading = 'eager'; b.appendChild(im); }
+  else b.appendChild(el('div', 'memo', it.emo || '\ud83c\udf81'));
   const t = el('div', 'mtxt'); t.appendChild(el('b', null, it.t)); t.appendChild(el('span', null, it.sub || ''));
   if (it.credit) t.appendChild(el('small', 'mcred', it.credit));
   b.appendChild(t); b.appendChild(el('div', 'mprice num', '\u00a3???'));
