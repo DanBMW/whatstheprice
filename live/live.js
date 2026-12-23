@@ -20,7 +20,12 @@ import { MUSIC } from '/live/music.js?v=1';
 const FB_CONFIG = { apiKey: 'AIzaSyB3OT3aCyLYlQ3STi94HrgSHUZzf6v8T3E', authDomain: 'forecourt-1b6bc.firebaseapp.com', databaseURL: 'https://forecourt-1b6bc-default-rtdb.europe-west1.firebasedatabase.app', projectId: 'forecourt-1b6bc' };
 const EMU = /[?&]emu=1/.test(location.search) && /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
 const MAX_PLAYERS = 15;
-const SECS = { more: 20, hilo: 20, price: 30, quiz: 20 };
+const SECS = { more: 20, hilo: 20, price: 30, quiz: 20, tap: 8 };
+/* Tap bonus (Dan, 23 Dec): mid-game, a 3 second countdown then 5 seconds of tapping one big button.
+   Dan asked for 5s over 10s. Thumbs manage about 5-9 taps a second, so 5s is roughly 25-45 taps; at 20 points a
+   tap that is 500-900, worth about the same as a right answer elsewhere, so it is a real bonus without deciding the game.
+   Taps are counted on the phone and sent once at the end, capped at 15 a second so nobody can cheat past it. */
+const TAP_READY = 3000, TAP_SECS = 5, TAP_PTS = 20, TAP_MAX = 75;
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';   /* no I or O: they read as 1 and 0 */
 const TTS = 'https://dansells-office-alerts.danielcane1992.workers.dev/tts';
 
@@ -134,6 +139,7 @@ const LINES = {
     more: ['Which one costs more? Pick A or B.', 'Two cars, one price tag worth bragging about. A or B?', 'Which costs more? No phoning a friend.'],
     hilo: ['Higher or lower? Trust your gut.', 'Higher or lower than that price? Go on.', 'Higher or lower. Choose wisely.'],
     quiz: ['Trivia time.', 'Bonus question. No Googling.', 'Trivia! Read it carefully.'],
+    tap: ['Bonus round! Press the button as many times as you can in five seconds.', 'Bonus round! Get your thumbs ready. Tap as fast as you can for five seconds.'],
     price: ['Type the price. Closest wins.', 'What\u2019s the price? Get your thumbs out. Closest wins.', 'Name your price. Nearest one takes it.']
   },
   allRight: ['Everyone got it. Too easy, I\u2019ll make the next one harder.', 'A clean sweep. Are you lot cheating?'],
@@ -182,6 +188,7 @@ function buildQuiz() {
 }
 function buildRound(k) {
   if (k === 'quiz') return buildQuiz();
+  if (k === 'tap') return { pub: { k }, prices: {} };
   if (k === 'more') {
     let a, b;
     for (let i = 0; i < 400; i++) {
@@ -210,6 +217,14 @@ function plan(n, kinds) {
 function score(round, prices, answers, secs, endsAt) {
   const pts = {}, total = secs * 1000;
   const speed = (t) => Math.max(0, Math.min(1, (endsAt - t) / total));
+  if (round.k === 'tap') {
+    const list = Object.entries(answers).filter(([, a]) => typeof a.v === 'number')
+      .map(([id, a]) => ({ id, v: Math.max(0, Math.min(TAP_MAX, Math.round(a.v))) })).sort((x, y) => y.v - x.v);
+    list.forEach((x) => { pts[x.id] = x.v * TAP_PTS; });
+    const top = list[0] && list[0].v > 0 ? list[0] : null;
+    if (top) pts[top.id] += FAST_BONUS;   /* the top tapper gets the fastest fingers bonus */
+    return { pts, list, right: null, ...(top ? { fast: top.id, ft: top.v } : {}) };
+  }
   if (round.k === 'price') {
     const p = prices.a, list = Object.entries(answers).filter(([, a]) => typeof a.v === 'number')
       .map(([id, a]) => ({ id, v: a.v, d: Math.abs(a.v - p) / p })).sort((x, y) => x.d - y.d);
@@ -224,7 +239,7 @@ function score(round, prices, answers, secs, endsAt) {
 const FAST_BONUS = 100;
 /* Dan, 22 Dec: a 2 second title card before each round, then the cars */
 const INTRO = 2200;
-const TITLES = { more: 'Which costs more?', hilo: 'Higher or Lower?', price: 'What\u2019s the price?', quiz: 'Trivia time!' };
+const TITLES = { more: 'Which costs more?', hilo: 'Higher or Lower?', price: 'What\u2019s the price?', quiz: 'Trivia time!', tap: 'Bonus round!' };
 function fastest(answers, good, pts, endsAt, total) {
   const ok = Object.entries(answers).filter(([id, a]) => good(id) && typeof a.t === 'number').sort((x, y) => x[1].t - y[1].t);
   if (!ok.length) return {};
@@ -285,7 +300,7 @@ export async function host() {
   const joinUrl = 'https://whatstheprice.co.uk/live/join/?r=' + code;
   const localJoin = location.origin + '/live/join/?r=' + code + (EMU ? '&emu=1' : '');
 
-  const G = { room: null, rounds: 10, kinds: ['more', 'hilo', 'price', 'quiz'], plan: [], prices: {}, timer: null, auto: null, paused: false, seen: new Set(), revealing: false };
+  const G = { room: null, rounds: 10, tap: true, kinds: ['more', 'hilo', 'price', 'quiz'], plan: [], prices: {}, timer: null, auto: null, paused: false, seen: new Set(), revealing: false };
   onValue(R(code), (s) => {
     const prev = G.room; G.room = s.val() || {};
     if (!s.exists()) return;
@@ -325,10 +340,12 @@ export async function host() {
       [6, 10, 15].forEach((n) => { const b = el('button', n === G.rounds ? 'on' : '', String(n)); b.type = 'button'; b.onclick = () => { G.rounds = n; [...seg.children].forEach((x) => x.classList.toggle('on', x === b)); }; seg.appendChild(b); });
       setup.appendChild(seg);
       [['more', 'Which costs more?'], ['hilo', 'Higher or Lower'], ['price', 'Type the price'], ['quiz', 'Trivia']].forEach(([k, t]) => {
-        const lab = el('label'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = true;
-        cb.onchange = () => { const on = [...setup.querySelectorAll('input')].map((x, i) => x.checked ? ['more', 'hilo', 'price', 'quiz'][i] : null).filter(Boolean); if (!on.length) { cb.checked = true; return; } G.kinds = on; };
+        const lab = el('label'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = G.kinds.includes(k); cb.dataset.k = k;
+        cb.onchange = () => { const on = [...setup.querySelectorAll('input[data-k]')].filter((x) => x.checked).map((x) => x.dataset.k); if (!on.length) { cb.checked = true; return; } G.kinds = on; };
         lab.appendChild(cb); lab.appendChild(document.createTextNode(t)); setup.appendChild(lab);
       });
+      { const lab = el('label'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = G.tap; cb.onchange = () => { G.tap = cb.checked; };
+        lab.appendChild(cb); lab.appendChild(document.createTextNode('Tap bonus')); setup.appendChild(lab); }
       r.appendChild(setup);
       const go = el('div', 'go');
       const start = el('button', 'btn', 'Start the game'); start.id = 'start'; start.type = 'button';
@@ -358,6 +375,7 @@ export async function host() {
     await poolP;
     if (POOL.length < 10) { toast('The cars haven\u2019t loaded. Refresh and try again.'); return; }
     USED = new Set(); USED_Q = new Set(); G.plan = plan(G.rounds, G.kinds); G.prices = {};
+    if (G.tap && G.plan.length >= 2) G.plan.splice(Math.ceil(G.plan.length / 2), 0, 'tap');   /* half way through */
     await update(R(code), { scores: null, last: null, answers: null, rounds: null });
     say('Right then, let\u2019s play What\u2019s The Price!');
     nextRound(1);
@@ -375,12 +393,58 @@ export async function host() {
     if (k === 'quiz') say(built.pub.q);
     const tick = () => {
       const left = (endsAt - now()) / 1000;
-      if (left <= -0.8) return reveal(n);   /* a moment for answers sent on the buzzer */
+      if (left <= (k === 'tap' ? -2.2 : -0.8)) return reveal(n);   /* a moment for answers sent on the buzzer (taps are all sent at the end) */
       G.timer = setTimeout(tick, 200);
     };
     tick();
   }
+  function introCard(n, k, showAt) {
+    const intro = el('div', 'intro');
+    intro.innerHTML = '<span class="tag">Round ' + n + ' of ' + G.plan.length + '</span>';
+    intro.appendChild(el('h1', null, TITLES[k]));
+    document.body.appendChild(intro);
+    setTimeout(() => { intro.classList.add('out'); setTimeout(() => intro.remove(), 400); }, Math.max(0, showAt - now()));
+  }
+  function drawTap(n, pub, secs, endsAt) {
+    main.innerHTML = '';
+    MUSIC.mode('party');
+    const showAt = endsAt - secs * 1000, goAt = showAt + TAP_READY;
+    const h = el('div', 'qhead');
+    h.appendChild(el('span', 'tag', 'Round ' + n + ' of ' + G.plan.length));
+    h.appendChild(el('h2', null, 'Bonus round'));
+    const ans = el('div', 'answered'); ans.id = 'answered'; h.appendChild(ans);
+    const clock = el('div', 'clock num', String(TAP_SECS)); clock.id = 'clock'; h.appendChild(clock);
+    main.appendChild(h);
+    const bar = el('div', 'bar timer'); bar.innerHTML = '<u></u>'; bar.id = 'tbar'; main.appendChild(bar);
+    const box = el('div', 'tapbig'); box.id = 'tapbig';
+    box.appendChild(el('h1', null, 'Press the button as many times as you can in ' + TAP_SECS + ' seconds!'));
+    box.appendChild(el('p', 'sub', '\ud83d\udc46 ' + TAP_PTS + ' points a tap \u00b7 the top tapper gets +' + FAST_BONUS));
+    const cd = el('div', 'tapcd num', ''); cd.id = 'tapcd'; box.appendChild(cd);
+    main.appendChild(box);
+    introCard(n, 'tap', showAt);
+    let last = null;
+    const draw = () => {
+      if (!$('tapcd')) return;
+      const t = now();
+      let label, low = false;
+      if (t < goAt) label = String(Math.max(1, Math.ceil((goAt - t) / 1000)));
+      else label = 'GO! \ud83d\udc46';
+      const leftMs = Math.max(0, Math.min(TAP_SECS * 1000, endsAt - t)), left = Math.ceil(leftMs / 1000);
+      $('clock').textContent = t < goAt ? TAP_SECS : left; low = t >= goAt && left <= 2;
+      $('clock').classList.toggle('low', low); $('tbar').classList.toggle('low', low);
+      $('tbar').querySelector('u').style.transform = 'scaleX(' + (t < goAt ? 1 : leftMs / (TAP_SECS * 1000)) + ')';
+      if (t >= endsAt) label = 'Stop! \u270b';
+      if (label !== last) {
+        if (t >= showAt) { if (/^\d$/.test(label)) SFX.tick(1); else if (label.startsWith('GO')) SFX.start(); else SFX.reveal(); }
+        cd.textContent = label; cd.classList.remove('bump'); void cd.offsetWidth; cd.classList.add('bump'); last = label;
+      }
+      if (t < endsAt + 300 && G.room.state && G.room.state.phase === 'q') requestAnimationFrame(draw);
+    };
+    draw();
+    drawAnswered();
+  }
   function drawQuestion(n, pub, secs, endsAt) {
+    if (pub.k === 'tap') return drawTap(n, pub, secs, endsAt);
     main.innerHTML = '';
     MUSIC.mode('think');
     const title = pub.k === 'quiz' ? 'Trivia' : TITLES[pub.k];
@@ -426,11 +490,7 @@ export async function host() {
     }
     if (pub.k === 'quiz' && (pub.img || pub.a.img || pub.b.img)) main.appendChild(el('div', 'credit', CREDIT));
     drawAnswered();
-    const intro = el('div', 'intro');
-    intro.innerHTML = '<span class="tag">Round ' + n + ' of ' + G.plan.length + '</span>';
-    intro.appendChild(el('h1', null, TITLES[pub.k]));
-    document.body.appendChild(intro);
-    setTimeout(() => { intro.classList.add('out'); setTimeout(() => intro.remove(), 400); }, Math.max(0, endsAt - secs * 1000 - now()));
+    introCard(n, pub.k, endsAt - secs * 1000);
     let last = null;
     const draw = () => {
       if (!$('clock')) return;
@@ -447,7 +507,7 @@ export async function host() {
     const st = G.room.state || {}, a = $('answered'); if (!a || st.phase !== 'q') return;
     const ps = playersList(G.room), ans = (G.room.answers && G.room.answers['r' + st.r]) || {};
     const n = ps.filter((p) => ans[p.id]).length;
-    a.innerHTML = '<span>' + n + '</span> of ' + ps.length + ' answered';
+    a.innerHTML = '<span>' + n + '</span> of ' + ps.length + ' ' + (st.r && (G.room.rounds || {})['r' + st.r] && G.room.rounds['r' + st.r].k === 'tap' ? 'in' : 'answered');
     if (ps.length && n >= ps.length && !G.revealing) { clearTimers(); setTimeout(() => reveal(st.r), 600); }
   }
   async function reveal(n) {
@@ -462,26 +522,40 @@ export async function host() {
     ps.forEach((p) => { last[p.id] = res.pts[p.id] || 0; scores[p.id] = (scores[p.id] || 0) + last[p.id]; });
     const upd = { 'state/phase': 'reveal', scores, last };
     if (pub.k === 'quiz') { upd['rounds/r' + n + '/ans'] = prices.ans; upd['rounds/r' + n + '/fact'] = prices.fact.slice(0, 240); }
-    else upd['rounds/r' + n + '/a/p'] = prices.a;
+    else if (pub.k !== 'tap') upd['rounds/r' + n + '/a/p'] = prices.a;
     if (res.fast) { upd['rounds/r' + n + '/f'] = res.fast; upd['rounds/r' + n + '/ft'] = res.ft; }
     if (pub.k === 'more') upd['rounds/r' + n + '/b/p'] = prices.b;
     await update(R(code), upd);
     SFX.reveal(); MUSIC.mode('party');
     drawReveal(pub, prices, answers, res, ps);
-    if (res.fast) {
+    if (res.fast && pub.k !== 'tap') {
       const who = (ps.find((p) => p.id === res.fast) || {}).name || '';
       const f = el('div', 'fast', '\u26a1 Fastest fingers: ' + who + ' \u00b7 ' + (res.ft / 1000).toFixed(1) + 's \u00b7 +' + FAST_BONUS);
       main.appendChild(f);
       if (Math.random() < 0.5) say(pick(['Fastest fingers goes to ' + who + '.', who + ' was quickest on the buzzer.', 'Lightning fingers from ' + who + '.']));
     }
     G.revealing = false;
-    schedule(() => showBoard(n), pub.k === 'price' || pub.k === 'quiz' ? 9000 : 7500);
+    schedule(() => showBoard(n), pub.k === 'price' || pub.k === 'quiz' || pub.k === 'tap' ? 9000 : 7500);
   }
   function drawReveal(pub, prices, answers, res, ps) {
     const name = Object.fromEntries(ps.map((p) => [p.id, p.name]));
     $('clock') && $('clock').remove();
     $('tbar') && $('tbar').remove();
     const answered = Object.keys(answers).length;
+    if (pub.k === 'tap') {
+      const box = $('tapbig'); box.innerHTML = '';
+      box.appendChild(el('h1', null, res.list.length ? 'Tap totals' : 'Nobody tapped!'));
+      const ul = el('ol', 'closest taps');
+      res.list.slice(0, 6).forEach((x, i) => {
+        const li = el('li'); li.appendChild(document.createTextNode((i === 0 && x.v ? '\ud83d\udc46 ' : '') + name[x.id] + ' \u00b7 ' + x.v + ' tap' + (x.v === 1 ? '' : 's')));
+        li.appendChild(el('i', null, '+' + res.pts[x.id])); ul.appendChild(li);
+      });
+      box.appendChild(ul);
+      const a = $('answered'); if (a) { a.className = 'result'; a.textContent = res.fast ? 'Top tapper: ' + name[res.fast] : 'Tap frenzy!'; }
+      if (res.fast) say(name[res.fast] + ' tapped ' + res.ft + ' times! ' + pick(['Calm down.', 'Somebody get that phone a cold drink.', 'That thumb needs a rest.', 'Impressive. Slightly worrying.']));
+      else say('Nobody tapped a thing. Are your phones on?');
+      return;
+    }
     if (pub.k === 'more') {
       const va = Object.values(answers).filter((a) => a.p === 'a').length, vb = Object.values(answers).filter((a) => a.p === 'b').length;
       ['a', 'b'].forEach((s) => {
@@ -698,7 +772,7 @@ export async function phone() {
       return;
     }
     const head = el('div', 'qt'); head.appendChild(el('span', null, 'Round ' + st.r + ' of ' + (st.of || '?')));
-    head.appendChild(el('span', null, { more: 'Which costs more?', hilo: 'Higher or Lower?', price: 'Type the price', quiz: 'Trivia' }[pub.k]));
+    head.appendChild(el('span', null, { more: 'Which costs more?', hilo: 'Higher or Lower?', price: 'Type the price', quiz: 'Trivia', tap: 'Bonus round' }[pub.k]));
     main.appendChild(head);
     const bar = el('div', 'bar timer'); bar.innerHTML = '<u></u>'; main.appendChild(bar);
     const runBar = () => {
@@ -709,7 +783,7 @@ export async function phone() {
     };
     runBar();
     if (done) {
-      const lab = done.p ? { a: 'A', b: 'B', h: 'Higher', l: 'Lower' }[done.p] : gbp(done.v);
+      const lab = done.p ? { a: 'A', b: 'B', h: 'Higher', l: 'Lower' }[done.p] : pub.k === 'tap' ? done.v + ' taps' : gbp(done.v);
       const l = el('div', 'panel locked'); l.innerHTML = '<div class="em">\ud83d\udd12</div>';
       l.appendChild(el('b', null, 'Locked in: ' + lab)); l.appendChild(el('p', 'muted', 'Eyes on the big screen\u2026'));
       main.appendChild(l); return;
@@ -722,6 +796,7 @@ export async function phone() {
       try { await set(R(code, 'answers/r' + st.r + '/' + uid), { ...ans, t: serverTimestamp() }); }
       catch (e) { delete myAns['r' + st.r + ':' + st.endsAt]; lastKey = ''; render(); }
     };
+    if (pub.k === 'tap') return tapPad(st, send);
     const box = el('div', 'pick');
     if (pub.k === 'quiz') { const ask = el('div', 'askph'); ask.appendChild(el('b', 'qtext', pub.q)); main.appendChild(ask); }
     if (pub.k === 'more' || pub.k === 'quiz') {
@@ -764,12 +839,44 @@ export async function phone() {
     }
     main.appendChild(box);
   }
+  /* the tap bonus: countdown, then one big button for 5 seconds; the count is sent once, at the end */
+  let tapState = { key: '', n: 0, sent: false };
+  function tapPad(st, send) {
+    const key = st.r + ':' + st.endsAt;
+    if (tapState.key !== key) tapState = { key, n: 0, sent: false };
+    const goAt = st.endsAt - st.secs * 1000 + TAP_READY;
+    const ask = el('div', 'askph'); ask.appendChild(el('b', 'qtext', 'Tap the button as many times as you can in ' + TAP_SECS + ' seconds!')); main.appendChild(ask);
+    const btn = el('button', 'tapbtn'); btn.type = 'button';
+    const big = el('b', 'num', ''); const small = el('span', null, ''); btn.appendChild(big); btn.appendChild(small);
+    main.appendChild(btn);
+    const finish = () => { if (tapState.sent) return; tapState.sent = true; send({ v: Math.min(TAP_MAX, tapState.n) }); };
+    const draw = () => {
+      if (!btn.isConnected) return;
+      const t = now();
+      if (t < goAt) { btn.disabled = true; big.textContent = String(Math.max(1, Math.ceil((goAt - t) / 1000))); small.textContent = 'Get ready\u2026'; }
+      else if (t < st.endsAt) { btn.disabled = false; btn.classList.add('go'); big.textContent = String(tapState.n); small.textContent = 'TAP! TAP! TAP!'; }
+      else { btn.disabled = true; btn.classList.remove('go'); big.textContent = String(tapState.n); small.textContent = 'Time\u2019s up!'; return finish(); }
+      if (!tapState.raf) { tapState.raf = true; requestAnimationFrame(() => { tapState.raf = false; draw(); }); }
+    };
+    /* timers as well as animation frames, so the count is still sent if the screen stops drawing */
+    setTimeout(draw, Math.max(0, goAt - now()) + 20);
+    setTimeout(() => { if (!tapState.sent) { finish(); draw(); } }, Math.max(0, st.endsAt - now()) + 30);
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const t = now(); if (t < goAt || t >= st.endsAt) return;
+      tapState.n++; big.textContent = String(tapState.n);
+      btn.classList.remove('hit'); void btn.offsetWidth; btn.classList.add('hit');
+      if (navigator.vibrate) navigator.vibrate(5);
+    });
+    draw();
+  }
   function result(st, board) {
     const pub = (room.rounds || {})['r' + st.r] || {}, ans = ((room.answers || {})['r' + st.r] || {})[uid];
     const pts = ((room.last || {})[uid]) || 0, rows = standings(room), pos = rows.findIndex((p) => p.id === uid) + 1, total = ((room.scores || {})[uid]) || 0;
     const w = el('div', 'panel res');
     let em, title, line = '';
     if (!ans) { em = '\u23f0'; title = 'Too slow!'; line = 'No answer this round.'; }
+    else if (pub.k === 'tap') { em = '\ud83d\udc46'; title = ans.v + ' tap' + (ans.v === 1 ? '' : 's') + '!'; line = TAP_PTS + ' points a tap.'; }
     else if (pub.k === 'price') {
       const p = pub.a && pub.a.p, d = p ? Math.abs(ans.v - p) / p : null;
       em = d != null && d < 0.05 ? '\ud83c\udfaf' : d != null && d < 0.15 ? '\ud83d\udc4c' : '\ud83d\ude05';
@@ -782,7 +889,7 @@ export async function phone() {
     if (pub.k === 'quiz' && pub.fact) line = pub.fact;
     if (line) w.appendChild(el('p', 'muted', line));
     w.appendChild(el('div', 'pts num', '+' + pts + ' pts'));
-    if (pub.f === uid) w.appendChild(el('div', 'fastme', '\u26a1 Fastest fingers! (+' + FAST_BONUS + ' included)'));
+    if (pub.f === uid) w.appendChild(el('div', 'fastme', pub.k === 'tap' ? '\ud83d\udc46 Top tapper! (+' + FAST_BONUS + ' included)' : '\u26a1 Fastest fingers! (+' + FAST_BONUS + ' included)'));
     const s = el('div', 'stat');
     s.innerHTML = '<div class="num">' + total.toLocaleString('en-GB') + '<small>Points</small></div><div class="num">' + (pos ? ord(pos) : '-') + '<small>of ' + rows.length + '</small></div>';
     w.appendChild(s);
