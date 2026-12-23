@@ -236,7 +236,20 @@ function fastest(answers, good, pts, endsAt, total) {
 /* =======================================================================================
    THE BIG SCREEN
    ======================================================================================= */
+/* Keep the big screen awake (Dan, 23 Dec: the laptop locked while sitting on the lobby). The browser
+   asks Windows not to sleep or start the screensaver while this tab is showing; it is dropped when
+   the tab is hidden, so it is asked for again whenever the tab comes back, and on any click. */
+let wake = null;
+async function keepAwake() {
+  if (wake || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+  try { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } catch (e) { wake = null; }
+}
+document.addEventListener('visibilitychange', keepAwake);
+document.addEventListener('pointerdown', keepAwake);
+setInterval(keepAwake, 60000);
+
 export async function host() {
+  keepAwake();
   document.body.className = 'tv';
   const main = $('main');
   const retry = (why) => {
