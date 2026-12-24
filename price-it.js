@@ -291,7 +291,12 @@ function testCrowd() {
   Object.keys(mine).forEach((k) => out.unshift(crowdFromCard(k, mine[k])));
   return out;
 }
+/* cars this player reported are left out of every list on their phone (reportSheet) */
 async function loadCrowd(n) {
+  const hidden = store.get('piHidden', {});
+  return (await loadCrowdAll(n)).filter((c) => !hidden[c.key]);
+}
+async function loadCrowdAll(n) {
   if (TEST) { await loadStock(); return testCrowd(); }
   if (!(await fb())) return [];
   try {
@@ -300,6 +305,72 @@ async function loadCrowd(n) {
     snap.forEach((ch) => { out.push(crowdFromCard(ch.key, ch.val())); });
     return out.reverse();
   } catch (e) { return []; }
+}
+/* "Report this car" (Dan, 24 Dec 2026: Google Play's user-generated content policy needs a way
+   to report what other players upload). Every owner's car has the link, on the guessing screen and
+   the results. A report hides the car on this phone straight away, and is saved at
+   pi/reports/<car>/<uid> (one per player per car, only Dan can read them, database.rules.json).
+   scripts/price-it-mail.js emails Dan within the hour so he can take the car down in
+   price-it-admin.html. Live game nicknames are covered by the host's Remove button. */
+const REPORT_WHY = [
+  ['photo', 'Rude or offensive photo'],
+  ['person', 'Shows a person, or someone\u2019s private details'],
+  ['wrong', 'Not a real car, or fake details'],
+  ['spam', 'Spam or advertising'],
+  ['other', 'Something else']
+];
+function reportLink(box, car) {
+  box.innerHTML = '';
+  if (!car || car.kind !== 'crowd') { box.hidden = true; return; }
+  const b = el('button', 'reportlink', '\u2691 Report this car'); b.type = 'button';
+  b.onclick = () => reportSheet(car);
+  box.appendChild(b); box.hidden = false;
+}
+function reportSheet(car) {
+  const back = el('div', 'rsheet');
+  back.setAttribute('role', 'dialog'); back.setAttribute('aria-modal', 'true'); back.setAttribute('aria-label', 'Report this car');
+  const box = el('div', 'rbox');
+  box.appendChild(el('h3', null, 'Report this car'));
+  box.appendChild(el('p', 'carsub', 'What\u2019s wrong with it? We\u2019ll check it, and you won\u2019t see it again.'));
+  let why = '';
+  const list = el('div', 'rwhy');
+  const note = el('textarea', 'rnote'); note.maxLength = 200; note.rows = 2; note.placeholder = 'Tell us a bit more (optional)'; note.hidden = true;
+  const row = el('div', 'row');
+  const cancel = el('button', 'btn', 'Cancel'); cancel.type = 'button';
+  const send = el('button', 'btn primary', 'Send report'); send.type = 'button'; send.disabled = true;
+  REPORT_WHY.forEach(([k, label]) => {
+    const o = el('button', 'ropt', label); o.type = 'button'; o.setAttribute('aria-pressed', 'false');
+    o.onclick = () => {
+      why = k; send.disabled = false; note.hidden = k !== 'other';
+      list.querySelectorAll('.ropt').forEach((x) => x.setAttribute('aria-pressed', String(x === o)));
+      if (k === 'other') note.focus();
+    };
+    list.appendChild(o);
+  });
+  box.appendChild(list); box.appendChild(note);
+  row.appendChild(cancel); row.appendChild(send); box.appendChild(row);
+  back.appendChild(box); document.body.appendChild(back);
+  const close = () => { back.remove(); document.removeEventListener('keydown', esc); };
+  const esc = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', esc);
+  cancel.onclick = close;
+  back.onclick = (e) => { if (e.target === back) close(); };
+  send.onclick = async () => {
+    send.disabled = true; send.textContent = 'Sending\u2026';
+    const hidden = store.get('piHidden', {}); hidden[car.key] = Date.now(); store.set('piHidden', hidden);
+    let ok = !!TEST;
+    if (!TEST && await fb()) {
+      const rec = { why, ts: serverTimestamp() };
+      const n = note.value.trim().slice(0, 200);
+      if (why === 'other' && n) rec.note = n;
+      try { await set(ref(db, 'pi/reports/' + car.key + '/' + uid), rec); ok = true; }
+      catch (e) { ok = /permission/i.test(String(e && e.message)); /* already reported from this phone */ }
+    }
+    ga('report_car', { why });
+    close();
+    toast(ok ? 'Thanks. We\u2019ll check it, and you won\u2019t see that car again.' : 'Couldn\u2019t send that just now, but you won\u2019t see that car again.', 4200);
+    go('home');
+  };
 }
 async function crowdCar(key) {
   if (CROWD_BY[key]) return CROWD_BY[key];
@@ -1047,6 +1118,7 @@ async function play(car, isDaily) {
     .filter(([, v]) => v).slice(0, 6).forEach(([k, v]) => { const f = el('div', 'fact'); f.appendChild(el('small', null, k)); f.appendChild(el('b', 'num', String(v))); facts.appendChild(f); });
   const bits = $('pBits'); bits.innerHTML = '';
   (car.bits || []).forEach((b) => bits.appendChild(el('span', null, b)));
+  reportLink($('pReport'), car);
   $('pAsk').textContent = car.kind === 'stock' ? 'What does it sell for?' : 'What\u2019s it worth?';
   $('pAskSub').textContent = car.kind === 'stock' ? 'The retail price at a dealership' : 'What would it sell for? Be realistic';
   $('modGuessWrap').hidden = !car.mods;
@@ -1220,6 +1292,7 @@ async function reveal(car, p, m, isDaily) {
   const crowdBox = $('rCrowd'); crowdBox.innerHTML = '<div class="carsub"><span class="spin"></span> Fetching everyone else\u2019s guesses\u2026</div>';
   $('rVs').innerHTML = '';
   followCard(car);
+  reportLink($('rReport'), car);
   const call = $('rCallout'); call.innerHTML = '';
 
   if (car.kind === 'stock') {

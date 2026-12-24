@@ -701,6 +701,21 @@
   .gtimer.low u{background:#c62d1f}.gtimer.low b{color:#c62d1f}
   .hrow.timeout .hg{color:var(--mute)}
   /* collab partners: follow the owner after guessing (Dan, 21 Dec) */
+.reportrow{margin:6px 0 2px;text-align:right}
+.reportlink{background:none;border:0;padding:6px 2px;font:inherit;font-size:13px;font-weight:700;color:var(--mute,#6f695d);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.reportlink:hover{color:var(--ink,#14120e)}
+.rsheet{position:fixed;inset:0;z-index:60;background:rgba(20,18,14,.55);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+@media (min-width:700px){.rsheet{align-items:center}}
+.rbox{width:100%;max-width:440px;background:var(--card,#fffdf8);color:var(--ink,#14120e);border:2px solid var(--ink,#14120e);border-radius:16px;box-shadow:4px 4px 0 var(--ink,#14120e);padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
+.rbox h3{margin:0 0 4px;font-size:21px;font-weight:900}
+.rbox .carsub{margin:0 0 12px}
+.rwhy{display:flex;flex-direction:column;gap:8px}
+.ropt{text-align:left;font:inherit;font-size:15px;font-weight:700;padding:12px 14px;border:2px solid #d9d1c1;border-radius:12px;background:#fff;color:var(--ink,#14120e);cursor:pointer}
+.ropt[aria-pressed="true"]{border-color:var(--orange,#ff5a1f);background:#fff3ec}
+.rnote{width:100%;box-sizing:border-box;margin-top:10px;font:inherit;font-size:15px;padding:10px 12px;border:2px solid #d9d1c1;border-radius:12px;resize:vertical}
+.rbox .row{display:flex;gap:10px;margin-top:14px}
+.rbox .row .btn{flex:1}
+.rbox .btn[disabled]{opacity:.5}
 .follow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0;padding:12px 14px;background:var(--card,#fffdf8);border:2px solid var(--ink,#14120e);border-radius:12px;box-shadow:3px 3px 0 var(--ink,#14120e)}
 .follow .who{flex:1 1 160px;min-width:0;font-size:14px;line-height:1.3;color:var(--mute,#6f695d)}
 .follow .who b{display:block;font-size:17px;font-weight:850;color:var(--ink,#14120e);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -895,6 +910,7 @@
         <p class="carsub" id="pSub"></p>
         <div class="facts" id="pFacts"></div>
         <div class="bits" id="pBits"></div>
+        <div class="reportrow" id="pReport" hidden></div>
         <div class="timerrow">
           <div class="ring" id="ring">
             <svg width="74" height="74" viewBox="0 0 74 74" aria-hidden="true">
@@ -947,6 +963,7 @@
             <button class="nb" type="button" data-go="upload"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add my car</button>
           </div></div>
         <div class="callout" id="rCallout"></div>
+        <div class="reportrow" id="rReport" hidden></div>
       </div>
     </div>
   </section>
@@ -1174,6 +1191,6 @@
 </nav>
 
 <script src="plate-blur.js"></script>
-<script type="module" src="price-it.js?v=b2"></script>
+<script type="module" src="price-it.js?v=b3"></script>
 </body>
 </html>
