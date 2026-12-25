@@ -4,6 +4,7 @@
  *   more  - Which costs more? Car A or car B.
  *   hilo  - Higher or Lower? Is the car's price higher or lower than the one shown?
  *   price - Type the price. The closest wins.
+ *   order - Put four cars in order on the phone, with clues after a wrong try.
  * Everything lives at pi/live/<CODE> in the Realtime Database (rules in DanSellsCars,
  * database.rules.json): the host's browser runs the game and does the scoring; a phone may only
  * write its own name and one answer per round while the clock is running.
@@ -20,7 +21,13 @@ import { MUSIC } from '/live/music.js?v=1';
 const FB_CONFIG = { apiKey: 'AIzaSyB3OT3aCyLYlQ3STi94HrgSHUZzf6v8T3E', authDomain: 'forecourt-1b6bc.firebaseapp.com', databaseURL: 'https://forecourt-1b6bc-default-rtdb.europe-west1.firebasedatabase.app', projectId: 'forecourt-1b6bc' };
 const EMU = /[?&]emu=1/.test(location.search) && /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
 const MAX_PLAYERS = 15;
-const SECS = { more: 20, hilo: 20, price: 30, quiz: 20, tap: 8 };
+const SECS = { more: 20, hilo: 20, price: 30, quiz: 20, tap: 8, order: 40 };
+/* Put them in order (Dan, 25 Dec 2026): four cars, drag them cheapest to dearest on the phone. Up to three
+   tries with clues: after a wrong try the right ones lock green and say how many; after the second, one more
+   hint. Solved first time 1000 (+ up to 200 for speed), second 700, third 450; otherwise 100 per car in the
+   right place. Phones check tries themselves against a hashed answer (pub.h), so there's no waiting. */
+const ORDER = ['a', 'b', 'c', 'd'], ORDER_PTS = [1000, 700, 450], ORDER_TRIES = 3;
+function oHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
 /* Tap bonus (Dan, 23 Dec): mid-game, a 3 second countdown then 5 seconds of tapping one big button.
    Dan asked for 5s over 10s. Thumbs manage about 5-9 taps a second, so 5s is roughly 25-45 taps; at 20 points a
    tap that is 500-900, worth about the same as a right answer elsewhere, so it is a real bonus without deciding the game.
@@ -140,6 +147,7 @@ const LINES = {
     hilo: ['Higher or lower? Trust your gut.', 'Higher or lower than that price? Go on.', 'Higher or lower. Choose wisely.'],
     quiz: ['Trivia time.', 'Bonus question. No Googling.', 'Trivia! Read it carefully.'],
     tap: ['Bonus round! Press the button as many times as you can in five seconds.', 'Bonus round! Get your thumbs ready. Tap as fast as you can for five seconds.'],
+    order: ['Put them in order, cheapest first. Drag them on your phone.', 'Four cars. Cheapest at the top, dearest at the bottom. Go!'],
     price: ['Type the price. Closest wins.', 'What\u2019s the price? Get your thumbs out. Closest wins.', 'Name your price. Nearest one takes it.']
   },
   allRight: ['Everyone got it. Too easy, I\u2019ll make the next one harder.', 'A clean sweep. Are you lot cheating?'],
@@ -189,6 +197,21 @@ function buildQuiz() {
 function buildRound(k) {
   if (k === 'quiz') return buildQuiz();
   if (k === 'tap') return { pub: { k }, prices: {} };
+  if (k === 'order') {
+    let cars;
+    for (let i = 0; i < 400; i++) {
+      cars = []; while (cars.length < 4) { const c = freshCar((x) => !cars.some((y) => y.key === x.key)); cars.push(c); }
+      const v = cars.map((c) => c.price).sort((x, y) => x - y);
+      if (v.every((x, j) => j === 0 || x / v[j - 1] >= 1.08) && v[3] / v[0] <= 3.5) break;
+    }
+    cars.forEach((c) => USED.add(c.key));
+    const pub = { k }, prices = {};
+    ORDER.forEach((s, j) => { pub[s] = card(cars[j]); prices[s] = cars[j].price; });
+    prices.o = ORDER.slice().sort((x, y) => prices[x] - prices[y]).join('');
+    const nonce = Math.random().toString(36).slice(2, 8);
+    pub.h = nonce + ':' + [...prices.o].map((s, i) => oHash(nonce + i + s)).join('.');
+    return { pub, prices };
+  }
   if (k === 'more') {
     let a, b;
     for (let i = 0; i < 400; i++) {
@@ -225,6 +248,15 @@ function score(round, prices, answers, secs, endsAt) {
     if (top) pts[top.id] += FAST_BONUS;   /* the top tapper gets the fastest fingers bonus */
     return { pts, list, right: null, ...(top ? { fast: top.id, ft: top.v } : {}) };
   }
+  if (round.k === 'order') {
+    const list = Object.entries(answers).filter(([, a]) => typeof a.o === 'string').map(([id, a]) => {
+      const right = [...a.o].filter((s, i) => s === prices.o[i]).length, ok = a.o === prices.o;
+      const n = Math.max(1, Math.min(ORDER_TRIES, a.n || 1));
+      pts[id] = ok ? ORDER_PTS[n - 1] + Math.round(200 * speed(a.t)) : right * 100;
+      return { id, ok, n, right };
+    });
+    return { pts, list, right: prices.o, ...fastest(answers, (id) => answers[id].o === prices.o, pts, endsAt, total) };
+  }
   if (round.k === 'price') {
     const p = prices.a, list = Object.entries(answers).filter(([, a]) => typeof a.v === 'number')
       .map(([id, a]) => ({ id, v: a.v, d: Math.abs(a.v - p) / p })).sort((x, y) => x.d - y.d);
@@ -239,7 +271,7 @@ function score(round, prices, answers, secs, endsAt) {
 const FAST_BONUS = 100;
 /* Dan, 22 Dec: a 2 second title card before each round, then the cars */
 const INTRO = 2200;
-const TITLES = { more: 'Which costs more?', hilo: 'Higher or Lower?', price: 'What\u2019s the price?', quiz: 'Trivia time!', tap: 'Bonus round!' };
+const TITLES = { more: 'Which costs more?', hilo: 'Higher or Lower?', price: 'What\u2019s the price?', quiz: 'Trivia time!', tap: 'Bonus round!', order: 'Put them in order!' };
 function fastest(answers, good, pts, endsAt, total) {
   const ok = Object.entries(answers).filter(([id, a]) => good(id) && typeof a.t === 'number').sort((x, y) => x[1].t - y[1].t);
   if (!ok.length) return {};
@@ -300,7 +332,7 @@ export async function host() {
   const joinUrl = 'https://whatstheprice.co.uk/live/join/?r=' + code;
   const localJoin = location.origin + '/live/join/?r=' + code + (EMU ? '&emu=1' : '');
 
-  const G = { room: null, rounds: 10, tap: true, kinds: ['more', 'hilo', 'price', 'quiz'], plan: [], prices: {}, timer: null, auto: null, paused: false, seen: new Set(), revealing: false };
+  const G = { room: null, rounds: 10, tap: true, kinds: ['more', 'hilo', 'price', 'quiz', 'order'], plan: [], prices: {}, timer: null, auto: null, paused: false, seen: new Set(), revealing: false };
   onValue(R(code), (s) => {
     const prev = G.room; G.room = s.val() || {};
     if (!s.exists()) return;
@@ -332,14 +364,14 @@ export async function host() {
       L.appendChild(q);
       const r = el('div');
       r.innerHTML = '<span class="tag">Live party game</span><h1>What\u2019s The <em>Price?</em></h1>' +
-        '<p class="sub">Which costs more, Higher or Lower, and Type the price. Up to ' + MAX_PLAYERS + ' players. Fastest right answers score most.</p>';
+        '<p class="sub">Which costs more, Higher or Lower, Type the price and Put them in order. Up to ' + MAX_PLAYERS + ' players. Fastest right answers score most.</p>';
       const chips = el('div', 'chips'); chips.id = 'chips'; r.appendChild(chips);
       const setup = el('div', 'setup');
       setup.appendChild(el('span', null, 'Rounds'));
       const seg = el('div', 'seg');
       [6, 10, 15].forEach((n) => { const b = el('button', n === G.rounds ? 'on' : '', String(n)); b.type = 'button'; b.onclick = () => { G.rounds = n; [...seg.children].forEach((x) => x.classList.toggle('on', x === b)); }; seg.appendChild(b); });
       setup.appendChild(seg);
-      [['more', 'Which costs more?'], ['hilo', 'Higher or Lower'], ['price', 'Type the price'], ['quiz', 'Trivia']].forEach(([k, t]) => {
+      [['more', 'Which costs more?'], ['hilo', 'Higher or Lower'], ['price', 'Type the price'], ['quiz', 'Trivia'], ['order', 'Put in order']].forEach(([k, t]) => {
         const lab = el('label'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = G.kinds.includes(k); cb.dataset.k = k;
         cb.onchange = () => { const on = [...setup.querySelectorAll('input[data-k]')].filter((x) => x.checked).map((x) => x.dataset.k); if (!on.length) { cb.checked = true; return; } G.kinds = on; };
         lab.appendChild(cb); lab.appendChild(document.createTextNode(t)); setup.appendChild(lab);
@@ -463,7 +495,7 @@ export async function host() {
       } else { box.classList.add('txtonly'); box.appendChild(el('div', 'big', c.t)); }
       const pr = el('div', 'price num'); pr.id = 'price-' + side; box.appendChild(pr);
       const t = el('div', 'txt');
-      if (pub.k === 'more' || pub.k === 'quiz') t.appendChild(el('div', 'letter', side.toUpperCase()));
+      if (pub.k === 'more' || pub.k === 'quiz' || pub.k === 'order') t.appendChild(el('div', 'letter', side.toUpperCase()));
       const tt = el('div'); if (c.img || pub.k !== 'quiz') tt.appendChild(el('b', null, c.t)); tt.appendChild(el('span', null, c.sub || '')); t.appendChild(tt);
       if (c.t || c.sub) box.appendChild(t);
       return box;
@@ -474,6 +506,9 @@ export async function host() {
       side.appendChild(el('div', 'quizq', pub.q));
       ['a', 'b'].forEach((k) => { const o = el('div', 'qopt ' + k); o.id = 'qo-' + k; o.innerHTML = '<span class="letter">' + k.toUpperCase() + '</span>'; o.appendChild(el('b', null, pub[k].t)); o.appendChild(el('small')); side.appendChild(o); });
       s.appendChild(side); main.appendChild(s);
+    } else if (pub.k === 'order') {
+      main.appendChild(el('div', 'quizq top', 'Cheapest to dearest. Drag them into order on your phone \ud83d\udc46'));
+      const q = el('div', 'quad'); q.id = 'quad'; ORDER.forEach((s) => q.appendChild(carEl(pub[s], s))); main.appendChild(q);
     } else if (pub.k === 'more' || pub.k === 'quiz') {
       if (pub.k === 'quiz') main.appendChild(el('div', 'quizq top', pub.q));
       const p = el('div', 'pair'); p.appendChild(carEl(pub.a, 'a')); p.appendChild(carEl(pub.b, 'b')); main.appendChild(p);
@@ -522,6 +557,7 @@ export async function host() {
     ps.forEach((p) => { last[p.id] = res.pts[p.id] || 0; scores[p.id] = (scores[p.id] || 0) + last[p.id]; });
     const upd = { 'state/phase': 'reveal', scores, last };
     if (pub.k === 'quiz') { upd['rounds/r' + n + '/ans'] = prices.ans; upd['rounds/r' + n + '/fact'] = prices.fact.slice(0, 240); }
+    else if (pub.k === 'order') ORDER.forEach((s) => { upd['rounds/r' + n + '/' + s + '/p'] = prices[s]; });
     else if (pub.k !== 'tap') upd['rounds/r' + n + '/a/p'] = prices.a;
     if (res.fast) { upd['rounds/r' + n + '/f'] = res.fast; upd['rounds/r' + n + '/ft'] = res.ft; }
     if (pub.k === 'more') upd['rounds/r' + n + '/b/p'] = prices.b;
@@ -554,6 +590,22 @@ export async function host() {
       const a = $('answered'); if (a) { a.className = 'result'; a.textContent = res.fast ? 'Top tapper: ' + name[res.fast] : 'Tap frenzy!'; }
       if (res.fast) say(name[res.fast] + ' tapped ' + res.ft + ' times! ' + pick(['Calm down.', 'Somebody get that phone a cold drink.', 'That thumb needs a rest.', 'Impressive. Slightly worrying.']));
       else say('Nobody tapped a thing. Are your phones on?');
+      return;
+    }
+    if (pub.k === 'order') {
+      [...prices.o].forEach((s, i) => {
+        const box = $('car-' + s); box.classList.add('show'); box.style.order = i;
+        $('price-' + s).textContent = gbp(prices[s]);
+        box.appendChild(el('div', 'rank', ['Cheapest', '2nd', '3rd', 'Dearest'][i]));
+      });
+      const q = main.querySelector('.quizq.top'); if (q) q.textContent = 'Cheapest to dearest: ' + [...prices.o].map((x) => x.toUpperCase()).join(' \u2192 ');
+      const ok = res.list.filter((x) => x.ok).length;
+      const a = $('answered'); if (a) { a.className = 'result'; a.textContent = !answered ? 'Nobody answered!' : ok ? ok + ' of ' + ps.length + ' got it perfect' : 'Nobody got it perfect! \ud83d\ude2c'; }
+      const first = res.list.filter((x) => x.ok && x.n === 1).map((x) => name[x.id]);
+      if (first.length === 1) say(first[0] + ' got it first time. Show off.');
+      else if (first.length > 1) say(first.length + ' of you got it first time. Impressive.');
+      else if (ok) say(ok === 1 ? 'Only one of you got there in the end.' : ok + ' of you got there in the end.');
+      else if (answered) say('Nobody got the order right. Not one.');
       return;
     }
     if (pub.k === 'more') {
@@ -772,7 +824,7 @@ export async function phone() {
       return;
     }
     const head = el('div', 'qt'); head.appendChild(el('span', null, 'Round ' + st.r + ' of ' + (st.of || '?')));
-    head.appendChild(el('span', null, { more: 'Which costs more?', hilo: 'Higher or Lower?', price: 'Type the price', quiz: 'Trivia', tap: 'Bonus round' }[pub.k]));
+    head.appendChild(el('span', null, { more: 'Which costs more?', hilo: 'Higher or Lower?', price: 'Type the price', quiz: 'Trivia', tap: 'Bonus round', order: 'Put them in order' }[pub.k]));
     main.appendChild(head);
     const bar = el('div', 'bar timer'); bar.innerHTML = '<u></u>'; main.appendChild(bar);
     const runBar = () => {
@@ -783,7 +835,7 @@ export async function phone() {
     };
     runBar();
     if (done) {
-      const lab = done.p ? { a: 'A', b: 'B', h: 'Higher', l: 'Lower' }[done.p] : pub.k === 'tap' ? done.v + ' taps' : gbp(done.v);
+      const lab = done.p ? { a: 'A', b: 'B', h: 'Higher', l: 'Lower' }[done.p] : pub.k === 'tap' ? done.v + ' taps' : pub.k === 'order' ? [...done.o].map((x) => x.toUpperCase()).join(' \u2192 ') : gbp(done.v);
       const l = el('div', 'panel locked'); l.innerHTML = '<div class="em">\ud83d\udd12</div>';
       l.appendChild(el('b', null, 'Locked in: ' + lab)); l.appendChild(el('p', 'muted', 'Eyes on the big screen\u2026'));
       main.appendChild(l); return;
@@ -797,6 +849,7 @@ export async function phone() {
       catch (e) { delete myAns['r' + st.r + ':' + st.endsAt]; lastKey = ''; render(); }
     };
     if (pub.k === 'tap') return tapPad(st, send);
+    if (pub.k === 'order') return orderPad(st, pub, send);
     const box = el('div', 'pick');
     if (pub.k === 'quiz') { const ask = el('div', 'askph'); ask.appendChild(el('b', 'qtext', pub.q)); main.appendChild(ask); }
     if (pub.k === 'more' || pub.k === 'quiz') {
@@ -870,12 +923,92 @@ export async function phone() {
     });
     draw();
   }
+  /* Put them in order: drag the rows (or use the arrows), Check, clues after a wrong try */
+  let ordState = { key: '' };
+  function orderPad(st, pub, send) {
+    const key = st.r + ':' + st.endsAt;
+    if (ordState.key !== key) ordState = { key, order: ORDER.slice(), tries: 0, lock: [false, false, false, false], clue: '', sent: false };
+    const S = ordState, [nonce, hs] = pub.h.split(':'), H = hs.split('.');
+    const rightAt = (i, s) => oHash(nonce + i + s) === H[i];
+    const finish = () => { if (S.sent) return; S.sent = true; send({ o: S.order.join(''), n: Math.min(ORDER_TRIES, Math.max(1, S.tries)) }); };
+    const ask = el('div', 'askph'); ask.appendChild(el('b', 'qtext', 'Drag them into order: cheapest at the top')); main.appendChild(ask);
+    const wrap = el('div', 'olist'); main.appendChild(wrap);
+    const clue = el('p', 'oclue'); main.appendChild(clue);
+    const btn = el('button', 'btn lockin', ''); btn.type = 'button'; main.appendChild(btn);
+    const draw = () => {
+      wrap.innerHTML = '';
+      wrap.appendChild(el('div', 'oend', '\u2b06 Cheapest'));
+      S.order.forEach((s, i) => {
+        const row = el('div', 'orow' + (S.lock[i] ? ' ok' : '')); row.dataset.i = i;
+        const im = el('img'); im.src = pub[s].img || ''; im.alt = ''; row.appendChild(im);
+        const t = el('div', 'ot'); t.appendChild(el('span', 'letter', s.toUpperCase())); t.appendChild(el('b', null, pub[s].t)); row.appendChild(t);
+        if (S.lock[i]) row.appendChild(el('span', 'otick', '\u2705'));
+        else {
+          const arr = el('div', 'oarr');
+          [['\u25b2', -1], ['\u25bc', 1]].forEach(([lab, dir]) => { const b = el('button', null, lab); b.type = 'button'; b.onclick = (e) => { e.stopPropagation(); move(i, i + dir); }; arr.appendChild(b); });
+          row.appendChild(arr); drag(row, i);
+        }
+        wrap.appendChild(row);
+      });
+      wrap.appendChild(el('div', 'oend', '\u2b07 Dearest'));
+      clue.textContent = S.clue;
+      btn.textContent = S.tries ? 'Check again (' + (ORDER_TRIES - S.tries) + ' left)' : 'Check my order';
+    };
+    const move = (from, to) => {
+      if (to < 0 || to > 3 || S.lock[from]) return;
+      while (to >= 0 && to <= 3 && S.lock[to]) to += to > from ? 1 : -1;   /* hop over the locked (right) ones */
+      if (to < 0 || to > 3) return;
+      const x = S.order[from]; S.order[from] = S.order[to]; S.order[to] = x;
+      if (navigator.vibrate) navigator.vibrate(8); draw();
+    };
+    const drag = (row, i) => {
+      let y0 = null, id = null;
+      row.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; y0 = e.clientY; id = e.pointerId; row.setPointerCapture(id); row.classList.add('lift'); });
+      row.addEventListener('pointermove', (e) => { if (y0 == null) return; row.style.transform = 'translateY(' + (e.clientY - y0) + 'px)'; });
+      const end = (e) => {
+        if (y0 == null) return;
+        const dy = e.clientY - y0, h = row.offsetHeight + 8; y0 = null; row.classList.remove('lift'); row.style.transform = '';
+        const to = Math.max(0, Math.min(3, i + Math.round(dy / h)));
+        if (to !== i) { const x = S.order.splice(i, 1)[0]; S.order.splice(to, 0, x);
+          /* keep the locked ones where they are */
+          const fixed = S.order.slice(); [0, 1, 2, 3].forEach((j) => { if (S.lock[j] && !rightAt(j, fixed[j])) { const k = fixed.findIndex((v, m) => rightAt(j, v) && m !== j); if (k >= 0) { const t = fixed[j]; fixed[j] = fixed[k]; fixed[k] = t; } } });
+          S.order = fixed; if (navigator.vibrate) navigator.vibrate(8); }
+        draw();
+      };
+      row.addEventListener('pointerup', end); row.addEventListener('pointercancel', end);
+    };
+    btn.onclick = () => {
+      if (S.sent) return;
+      S.tries++;
+      const ok = S.order.map((s, i) => rightAt(i, s)), n = ok.filter(Boolean).length;
+      if (n === 4) { S.clue = ''; if (navigator.vibrate) navigator.vibrate([20, 40, 20]); return finish(); }
+      if (S.tries >= ORDER_TRIES) return finish();
+      S.lock = ok;
+      if (S.tries === 1) S.clue = (n ? n + ' of 4 in the right place. They\u2019re locked green \u2705' : 'None in the right place yet! \ud83d\ude05') + ' Try again.';
+      else {
+        /* second clue: name the right spot for one car that's still wrong */
+        const j = [0, 3, 1, 2].find((p) => !ok[p]); const s = ORDER.find((x) => rightAt(j, x));
+        S.clue = n + ' of 4 right. Clue: ' + pub[s].t + ' is the ' + ['cheapest', '2nd cheapest', '2nd dearest', 'dearest'][j] + ' \ud83d\udc40';
+      }
+      if (navigator.vibrate) navigator.vibrate(60); draw();
+    };
+    /* time's up: whatever order is showing counts */
+    setTimeout(() => { if (!S.sent && btn.isConnected) { S.tries = Math.max(1, S.tries); finish(); } }, Math.max(0, st.endsAt - now() - 400));
+    draw();
+  }
   function result(st, board) {
     const pub = (room.rounds || {})['r' + st.r] || {}, ans = ((room.answers || {})['r' + st.r] || {})[uid];
     const pts = ((room.last || {})[uid]) || 0, rows = standings(room), pos = rows.findIndex((p) => p.id === uid) + 1, total = ((room.scores || {})[uid]) || 0;
     const w = el('div', 'panel res');
     let em, title, line = '';
     if (!ans) { em = '\u23f0'; title = 'Too slow!'; line = 'No answer this round.'; }
+    else if (pub.k === 'order') {
+      const o = ORDER.filter((s) => pub[s] && pub[s].p).sort((x, y) => pub[x].p - pub[y].p).join('');
+      const right = o.length === 4 ? [...ans.o].filter((s, i) => s === o[i]).length : 0, perfect = right === 4;
+      em = perfect ? '\ud83c\udfaf' : right >= 2 ? '\ud83d\udc4c' : '\ud83d\ude05';
+      title = perfect ? (ans.n === 1 ? 'Perfect, first time!' : 'Got there in ' + ans.n + ' tries!') : right + ' of 4 in the right place';
+      if (o.length === 4) { const ol = el('ol', 'oans'); [...o].forEach((s, i) => { const li = el('li', ans.o[i] === s ? 'ok' : ''); li.appendChild(el('span', null, pub[s].t)); li.appendChild(el('b', 'num', gbp(pub[s].p))); ol.appendChild(li); }); w.oans = ol; }
+    }
     else if (pub.k === 'tap') { em = '\ud83d\udc46'; title = ans.v + ' tap' + (ans.v === 1 ? '' : 's') + '!'; line = TAP_PTS + ' points a tap.'; }
     else if (pub.k === 'price') {
       const p = pub.a && pub.a.p, d = p ? Math.abs(ans.v - p) / p : null;
@@ -888,6 +1021,7 @@ export async function phone() {
     w.appendChild(el('b', null, title));
     if (pub.k === 'quiz' && pub.fact) line = pub.fact;
     if (line) w.appendChild(el('p', 'muted', line));
+    if (w.oans) w.appendChild(w.oans);
     w.appendChild(el('div', 'pts num', '+' + pts + ' pts'));
     if (pub.f === uid) w.appendChild(el('div', 'fastme', pub.k === 'tap' ? '\ud83d\udc46 Top tapper! (+' + FAST_BONUS + ' included)' : '\u26a1 Fastest fingers! (+' + FAST_BONUS + ' included)'));
     const s = el('div', 'stat');
