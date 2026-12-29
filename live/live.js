@@ -5,6 +5,7 @@
  *   hilo  - Higher or Lower? Is the car's price higher or lower than the one shown?
  *   price - Type the price. The closest wins.
  *   order - Put four cars in order on the phone, with clues after a wrong try.
+ *   race  - Race day (28 Dec): one 60 second car race on the big screen, every phone steers its own car.
  * Everything lives at pi/live/<CODE> in the Realtime Database (rules in DanSellsCars,
  * database.rules.json): the host's browser runs the game and does the scoring; a phone may only
  * write its own name and one answer per round while the clock is running.
@@ -12,7 +13,7 @@
  * browser's own voice as the fallback.
  */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
-import { getDatabase, ref, get, set, update, remove, onValue, serverTimestamp, connectDatabaseEmulator } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
+import { getDatabase, ref, get, set, update, remove, onValue, onChildAdded, onChildChanged, serverTimestamp, connectDatabaseEmulator } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
 import { ensureSignedIn } from '/staff-auth.js';
 import { STOCK, loadStock, details } from '/price-it-stock.js';
 import { QUIZ, CREDIT } from '/live/trivia.js?v=1';
@@ -21,7 +22,19 @@ import { MUSIC } from '/live/music.js?v=1';
 const FB_CONFIG = { apiKey: 'AIzaSyB3OT3aCyLYlQ3STi94HrgSHUZzf6v8T3E', authDomain: 'forecourt-1b6bc.firebaseapp.com', databaseURL: 'https://forecourt-1b6bc-default-rtdb.europe-west1.firebasedatabase.app', projectId: 'forecourt-1b6bc' };
 const EMU = /[?&]emu=1/.test(location.search) && /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
 const MAX_PLAYERS = 15;
-const SECS = { more: 20, hilo: 20, price: 30, quiz: 20, tap: 8, order: 40 };
+const SECS = { more: 20, hilo: 20, price: 30, quiz: 20, tap: 8, order: 40, race: 60 };
+/* Race day (Dan, 28 Dec 2026): every game has one car race, at a random point. The big screen runs the race
+   (Powder Drift, copied into /live/race/) in a full screen frame; each phone is a steering slider, a 5 second
+   BOOST (once a race) and an item button, with their own car in their colour drawn above the controls.
+   Steering goes through pi/livesteer/<CODE>/<uid> (not the room, so 15 phones steering don't redraw every screen);
+   the big screen answers each phone through pi/livefeed/<CODE>/<uid> (position, item, boost, bumps).
+   Qualifying (Dan): the tap round sets the starting grid, most taps on pole, so the tap round always comes
+   before the race, with at least one other round in between. With the tap round off, the leaderboard sets it.
+   Points: 1st 1000 down to 200 for last, +100 for the win. */
+const RACE_COUNT = 4000, RACE_PTS = [200, 1000];
+const COLOURS = [['Red', '#e8352e'], ['Blue', '#1e7be0'], ['Green', '#2fa84f'], ['Yellow', '#f7c51e'], ['Orange', '#ff7a12'], ['Purple', '#8e3fc4'], ['Teal', '#12b5c9'], ['Pink', '#f05a9d'],
+  ['White', '#f4f6f8'], ['Black', '#23262b'], ['Bronze', '#9a6a3c'], ['Lime', '#a7d129'], ['Navy', '#2c3e9e'], ['Silver', '#a9b4bf'], ['Mint', '#3ad6a0']];   /* same order as the race's PALETTE */
+const ITEM_NAMES = { nitro: '\ud83d\udd25 Nitro', snowball: '\u2744\ufe0f Snowball', slick: '\ud83e\uddca Ice slick', plough: '\ud83d\ude9c Plough' };
 /* Put them in order (Dan, 25 Dec 2026): four cars, drag them cheapest to dearest on the phone. Up to three
    tries with clues: after a wrong try the right ones lock green and say how many; after the second, one more
    hint. Solved first time 1000 (+ up to 200 for speed), second 700, third 450; otherwise 100 per car in the
@@ -66,8 +79,16 @@ const now = () => Date.now() + offset;
 const R = (code, path) => ref(db, 'pi/live/' + code + (path ? '/' + path : ''));
 
 function playersList(room) {
-  return Object.entries((room && room.players) || {}).map(([id, p]) => ({ id, name: p.name, ts: p.ts || 0 }))
+  return Object.entries((room && room.players) || {}).map(([id, p]) => ({ id, name: p.name, ts: p.ts || 0, c: typeof p.c === 'number' ? p.c : null }))
     .sort((a, b) => a.ts - b.ts).slice(0, MAX_PLAYERS);
+}
+/* each player's car colour: their own pick, or the first free one for anyone who joined without one (or picked
+   the same colour as someone who joined earlier, at the same moment) */
+function colours(room) {
+  const out = {}, used = new Set();
+  playersList(room).forEach((p) => { if (p.c != null && p.c >= 0 && p.c < COLOURS.length && !used.has(p.c)) { out[p.id] = p.c; used.add(p.c); } });
+  playersList(room).forEach((p) => { if (out[p.id] == null) { let c = 0; while (used.has(c) && c < COLOURS.length - 1) c++; out[p.id] = c; used.add(c); } });
+  return out;
 }
 function standings(room) {
   const sc = (room && room.scores) || {}, last = (room && room.last) || {};
@@ -147,6 +168,8 @@ const LINES = {
     hilo: ['Higher or lower? Trust your gut.', 'Higher or lower than that price? Go on.', 'Higher or lower. Choose wisely.'],
     quiz: ['Trivia time.', 'Bonus question. No Googling.', 'Trivia! Read it carefully.'],
     tap: ['Bonus round! Press the button as many times as you can in five seconds.', 'Bonus round! Get your thumbs ready. Tap as fast as you can for five seconds.'],
+    tapQual: ['Bonus round, and it\u2019s qualifying for the race! Tap as fast as you can for five seconds. Most taps starts on pole.', 'Qualifying time! Tap the button as fast as you can for five seconds. The more you tap, the further up the grid you start the race.'],
+    race: ['Race day! Grab your phones. Slide to steer, and save your boost for when it matters.', 'It\u2019s race day! Phones out. Slide to steer, one boost each, use it wisely.'],
     order: ['Put them in order, cheapest first. Drag them on your phone.', 'Four cars. Cheapest at the top, dearest at the bottom. Go!'],
     price: ['Type the price. Closest wins.', 'What\u2019s the price? Get your thumbs out. Closest wins.', 'Name your price. Nearest one takes it.']
   },
@@ -196,7 +219,7 @@ function buildQuiz() {
 }
 function buildRound(k) {
   if (k === 'quiz') return buildQuiz();
-  if (k === 'tap') return { pub: { k }, prices: {} };
+  if (k === 'tap' || k === 'race') return { pub: { k }, prices: {} };
   if (k === 'order') {
     let cars;
     for (let i = 0; i < 400; i++) {
@@ -271,7 +294,7 @@ function score(round, prices, answers, secs, endsAt) {
 const FAST_BONUS = 100;
 /* Dan, 22 Dec: a 2 second title card before each round, then the cars */
 const INTRO = 2200;
-const TITLES = { more: 'Which costs more?', hilo: 'Higher or Lower?', price: 'What\u2019s the price?', quiz: 'Trivia time!', tap: 'Bonus round!', order: 'Put them in order!' };
+const TITLES = { more: 'Which costs more?', hilo: 'Higher or Lower?', price: 'What\u2019s the price?', quiz: 'Trivia time!', tap: 'Bonus round!', order: 'Put them in order!', race: 'Race day! \ud83c\udfc1' };
 function fastest(answers, good, pts, endsAt, total) {
   const ok = Object.entries(answers).filter(([id, a]) => good(id) && typeof a.t === 'number').sort((x, y) => x[1].t - y[1].t);
   if (!ok.length) return {};
@@ -332,7 +355,7 @@ export async function host() {
   const joinUrl = 'https://whatstheprice.co.uk/live/join/?r=' + code;
   const localJoin = location.origin + '/live/join/?r=' + code + (EMU ? '&emu=1' : '');
 
-  const G = { room: null, rounds: 10, tap: true, kinds: ['more', 'hilo', 'price', 'quiz', 'order'], plan: [], prices: {}, timer: null, auto: null, paused: false, seen: new Set(), revealing: false };
+  const G = { room: null, rounds: 10, tap: true, race: true, rf: null, rfReady: false, raceOn: false, raceRes: null, raceOff: [], qual: null, kinds: ['more', 'hilo', 'price', 'quiz', 'order'], plan: [], prices: {}, timer: null, auto: null, paused: false, seen: new Set(), revealing: false };
   onValue(R(code), (s) => {
     const prev = G.room; G.room = s.val() || {};
     if (!s.exists()) return;
@@ -364,7 +387,7 @@ export async function host() {
       L.appendChild(q);
       const r = el('div');
       r.innerHTML = '<span class="tag">Live party game</span><h1>What\u2019s The <em>Price?</em></h1>' +
-        '<p class="sub">Which costs more, Higher or Lower, Type the price and Put them in order. Up to ' + MAX_PLAYERS + ' players. Fastest right answers score most.</p>';
+        '<p class="sub">Which costs more, Higher or Lower, Type the price, Put them in order, and a car race where your phone is the steering wheel. Up to ' + MAX_PLAYERS + ' players. Fastest right answers score most.</p>';
       const chips = el('div', 'chips'); chips.id = 'chips'; r.appendChild(chips);
       const setup = el('div', 'setup');
       setup.appendChild(el('span', null, 'Rounds'));
@@ -378,6 +401,8 @@ export async function host() {
       });
       { const lab = el('label'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = G.tap; cb.onchange = () => { G.tap = cb.checked; };
         lab.appendChild(cb); lab.appendChild(document.createTextNode('Tap bonus')); setup.appendChild(lab); }
+      { const lab = el('label'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = G.race; cb.onchange = () => { G.race = cb.checked; };
+        lab.appendChild(cb); lab.appendChild(document.createTextNode('Race \ud83c\udfc1')); setup.appendChild(lab); }
       r.appendChild(setup);
       const go = el('div', 'go');
       const start = el('button', 'btn', 'Start the game'); start.id = 'start'; start.type = 'button';
@@ -389,10 +414,11 @@ export async function host() {
       if (EMU) { const a = el('a', null, 'local phone link'); a.href = localJoin; a.target = '_blank'; a.id = 'localJoin'; r.appendChild(a); }
       L.appendChild(r); main.appendChild(L);
     }
-    const chips = $('chips'); chips.innerHTML = '';
+    const chips = $('chips'); chips.innerHTML = ''; const cols = colours(G.room);
     if (!ps.length) chips.appendChild(el('span', 'wait', 'Waiting for players\u2026'));
     ps.forEach((p) => {
       const c = el('button', 'chip', p.name); c.type = 'button'; c.title = 'Remove ' + p.name;
+      const dot = el('i', 'dot'); dot.style.background = COLOURS[cols[p.id]][1]; c.prepend(dot);
       c.onclick = () => { if (confirm('Remove ' + p.name + ' from the game?')) remove(R(code, 'players/' + p.id)); };
       chips.appendChild(c);
       if (!G.seen.has(p.id)) { G.seen.add(p.id); SFX.join(); }
@@ -406,8 +432,13 @@ export async function host() {
     audio(); SFX.start();
     await poolP;
     if (POOL.length < 10) { toast('The cars haven\u2019t loaded. Refresh and try again.'); return; }
-    USED = new Set(); USED_Q = new Set(); G.plan = plan(G.rounds, G.kinds); G.prices = {};
-    if (G.tap && G.plan.length >= 2) G.plan.splice(Math.ceil(G.plan.length / 2), 0, 'tap');   /* half way through */
+    USED = new Set(); USED_Q = new Set(); G.plan = plan(G.rounds, G.kinds); G.prices = {}; G.qual = null;
+    /* the tap bonus somewhere after the first round; the race (one per game) at a random point after it, never
+       straight after it (Dan, 28 Dec: the tap round is qualifying, but they shouldn't follow one after the other) */
+    const N = G.plan.length; let tapAt = -1;
+    if (G.tap && N >= 2) { tapAt = 1 + Math.floor(Math.random() * Math.max(1, N - 2)); G.plan.splice(tapAt, 0, 'tap'); }
+    if (G.race) { const lo = tapAt >= 0 ? tapAt + 2 : 1, hi = G.plan.length; G.plan.splice(lo + Math.floor(Math.random() * (hi - lo + 1)), 0, 'race'); raceFrame(); }
+    if (EMU && /[?&]plan=/.test(location.search)) { G.plan = new URLSearchParams(location.search).get('plan').split(',').filter((k) => SECS[k]); if (G.plan.includes('race')) raceFrame(); }   /* local testing only */
     await update(R(code), { scores: null, last: null, answers: null, rounds: null });
     say('Right then, let\u2019s play What\u2019s The Price!');
     nextRound(1);
@@ -417,15 +448,17 @@ export async function host() {
     if (n > G.plan.length) return finish();
     const k = G.plan[n - 1], built = buildRound(k), secs = SECS[k];
     G.prices['r' + n] = built.prices;
-    /* show it, give the voice a moment, then start the clock */
-    const endsAt = Math.round(now() + INTRO + secs * 1000);
+    /* show it, give the voice a moment, then start the clock (the race has its own 3-2-1 first) */
+    const endsAt = Math.round(now() + INTRO + (k === 'race' ? RACE_COUNT : 0) + secs * 1000);
+    if (k === 'race') { G.raceRes = null; G.raceAsked = false; try { await remove(ref(db, 'pi/livesteer/' + code)); await remove(ref(db, 'pi/livefeed/' + code)); } catch (e) {} }
     await update(R(code), { state: { phase: 'q', r: n, of: G.plan.length, secs, endsAt }, ['rounds/r' + n]: built.pub, last: null });
     drawQuestion(n, built.pub, secs, endsAt);
-    say(pick(LINES.round[k]));
+    say(pick(LINES.round[k === 'tap' && G.plan.includes('race') ? 'tapQual' : k]));
     if (k === 'quiz') say(built.pub.q);
     const tick = () => {
       const left = (endsAt - now()) / 1000;
-      if (left <= (k === 'tap' ? -2.2 : -0.8)) return reveal(n);   /* a moment for answers sent on the buzzer (taps are all sent at the end) */
+      if (k === 'race' && left <= -3 && G.raceOn && !G.raceAsked) { G.raceAsked = true; toRace({ pd: 'finish' }); }   /* a slow screen: wrap the race up */
+      if (left <= (k === 'tap' ? -2.2 : k === 'race' ? -14 : -0.8)) return reveal(n);   /* a moment for answers sent on the buzzer (taps are all sent at the end; the race says when it's done, this is only a backstop) */
       G.timer = setTimeout(tick, 200);
     };
     tick();
@@ -475,8 +508,74 @@ export async function host() {
     draw();
     drawAnswered();
   }
+  /* ---- race day ---- */
+  function raceFrame() {   /* loaded at the start of the game, hidden, so the race starts straight away when its turn comes */
+    if (G.rf) return;
+    const f = el('iframe', 'raceframe'); f.src = '/live/race/?race'; f.title = 'Race'; f.allow = 'autoplay'; f.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(f); G.rf = f;
+  }
+  const toRace = (m) => { try { G.rf && G.rf.contentWindow.postMessage(m, location.origin); } catch (e) {} };
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !G.rf || e.source !== G.rf.contentWindow || !e.data || !e.data.pd) return;
+    const m = e.data;
+    if (m.pd === 'ready') G.rfReady = true;
+    else if (m.pd === 'feed' && G.raceOn && typeof m.id === 'string') {
+      const fb = { p: Math.max(1, Math.min(15, m.p | 0)), n: Math.max(1, Math.min(15, m.n | 0)), it: String(m.it || '').slice(0, 12), bo: Math.max(0, Math.min(2, m.bo | 0)), bz: Math.max(0, Math.min(1000, m.buzz | 0)), c: G.raceCols[m.id] || 0 };
+      set(ref(db, 'pi/livefeed/' + code + '/' + m.id), fb).catch(() => {});
+    } else if (m.pd === 'done' && G.raceOn) { G.raceRes = Array.isArray(m.results) ? m.results : []; const st = G.room.state || {}; if (st.phase === 'q') reveal(st.r); }
+  });
+  function raceGrid() {   /* qualifying: tap round order (most taps on pole), then everyone else by the leaderboard */
+    const rows = standings(G.room), q = G.qual || [];
+    const rank = (p) => { const i = q.indexOf(p.id); return i >= 0 ? i : 100 + rows.findIndex((r) => r.id === p.id); };
+    return rows.slice().sort((a, b) => rank(a) - rank(b));
+  }
+  function drawRace(n, pub, secs, endsAt) {
+    main.innerHTML = '';
+    MUSIC.mode('party');
+    const h = el('div', 'qhead');
+    h.appendChild(el('span', 'tag', 'Round ' + n + ' of ' + G.plan.length));
+    h.appendChild(el('h2', null, 'Race day'));
+    main.appendChild(h);
+    const box = el('div', 'tapbig'); box.id = 'racebox'; box.appendChild(el('h1', null, 'Starting the race\u2026')); main.appendChild(box);
+    introCard(n, 'race', endsAt - secs * 1000 - RACE_COUNT);
+    raceFrame();
+    const grid = raceGrid(), cols = colours(G.room); G.raceCols = cols;
+    const qualTap = !!(G.qual && G.qual.length);
+    G.raceOn = true;
+    const start = () => {
+      if (!G.raceOn) return;
+      if (!G.rfReady) return setTimeout(start, 250);   /* still loading (it was started at the beginning of the game, so this is rare) */
+      G.rf.classList.add('on');
+      toRace({ pd: 'setup', secs, players: grid.map((p) => ({ id: p.id, name: p.name, c: cols[p.id] })) });
+      const sref = ref(db, 'pi/livesteer/' + code);
+      const fwd = (s) => { const v = s.val() || {}; toRace({ pd: 'input', id: s.key, s: v.s, i: v.i, b: v.b }); };
+      G.raceOff = [onChildAdded(sref, fwd), onChildChanged(sref, fwd)];
+      if (grid[0]) {
+        const pole = el('div', 'polebar'); pole.id = 'polebar';
+        pole.textContent = '\ud83c\udfc1 ' + (qualTap ? 'Grid set by the tap round: ' : 'Grid set by the leaderboard: ') + grid[0].name + ' starts on pole';
+        document.body.appendChild(pole); setTimeout(() => pole.remove(), 6500);
+        say(grid[0].name + ' starts on pole.');
+      }
+    };
+    setTimeout(start, Math.max(0, endsAt - secs * 1000 - RACE_COUNT - now()));
+  }
+  function raceStop() {
+    G.raceOn = false;
+    G.raceOff.forEach((f) => { try { f(); } catch (e) {} }); G.raceOff = [];
+    if (G.rf) { G.rf.classList.remove('on'); toRace({ pd: 'stop' }); }
+    const pb = $('polebar'); if (pb) pb.remove();
+    remove(ref(db, 'pi/livesteer/' + code)).catch(() => {});
+    setTimeout(() => remove(ref(db, 'pi/livefeed/' + code)).catch(() => {}), 12000);   /* the phones show their finishing place from it first */
+  }
+  function raceScore(results, ps) {
+    const ids = new Set(ps.map((p) => p.id)), list = (results || []).filter((x) => ids.has(x.id)).sort((a, b) => a.pos - b.pos), pts = {}, n = list.length;
+    list.forEach((x, i) => { pts[x.id] = n === 1 ? RACE_PTS[1] : Math.round(RACE_PTS[0] + (RACE_PTS[1] - RACE_PTS[0]) * (n - 1 - i) / (n - 1)); });
+    if (list[0]) pts[list[0].id] += FAST_BONUS;
+    return { pts, list, right: null, ...(list[0] ? { fast: list[0].id } : {}) };
+  }
   function drawQuestion(n, pub, secs, endsAt) {
     if (pub.k === 'tap') return drawTap(n, pub, secs, endsAt);
+    if (pub.k === 'race') return drawRace(n, pub, secs, endsAt);
     main.innerHTML = '';
     MUSIC.mode('think');
     const title = pub.k === 'quiz' ? 'Trivia' : TITLES[pub.k];
@@ -552,32 +651,51 @@ export async function host() {
     if (!pub || !prices) { G.revealing = false; return; }
     const ps = playersList(G.room), ids = new Set(ps.map((p) => p.id));
     const answers = Object.fromEntries(Object.entries((G.room.answers || {})['r' + n] || {}).filter(([id]) => ids.has(id)));
-    const res = score(pub, prices, answers, st.secs, st.endsAt);
+    if (pub.k === 'race') raceStop();
+    const res = pub.k === 'race' ? raceScore(G.raceRes, ps) : score(pub, prices, answers, st.secs, st.endsAt);
+    if (pub.k === 'tap') G.qual = res.list.map((x) => x.id);
     const scores = { ...(G.room.scores || {}) }, last = {};
     ps.forEach((p) => { last[p.id] = res.pts[p.id] || 0; scores[p.id] = (scores[p.id] || 0) + last[p.id]; });
     const upd = { 'state/phase': 'reveal', scores, last };
     if (pub.k === 'quiz') { upd['rounds/r' + n + '/ans'] = prices.ans; upd['rounds/r' + n + '/fact'] = prices.fact.slice(0, 240); }
     else if (pub.k === 'order') ORDER.forEach((s) => { upd['rounds/r' + n + '/' + s + '/p'] = prices[s]; });
-    else if (pub.k !== 'tap') upd['rounds/r' + n + '/a/p'] = prices.a;
-    if (res.fast) { upd['rounds/r' + n + '/f'] = res.fast; upd['rounds/r' + n + '/ft'] = res.ft; }
+    else if (pub.k !== 'tap' && pub.k !== 'race') upd['rounds/r' + n + '/a/p'] = prices.a;
+    if (res.fast) { upd['rounds/r' + n + '/f'] = res.fast; if (typeof res.ft === 'number') upd['rounds/r' + n + '/ft'] = res.ft; }   /* the race has a winner but no time */
     if (pub.k === 'more') upd['rounds/r' + n + '/b/p'] = prices.b;
-    await update(R(code), upd);
+    try { await update(R(code), upd); } catch (e) { console.warn('Live: reveal write failed', e); toast('Couldn\u2019t save the scores for that round.'); }
     SFX.reveal(); MUSIC.mode('party');
     drawReveal(pub, prices, answers, res, ps);
-    if (res.fast && pub.k !== 'tap') {
+    if (res.fast && pub.k !== 'tap' && pub.k !== 'race') {
       const who = (ps.find((p) => p.id === res.fast) || {}).name || '';
       const f = el('div', 'fast', '\u26a1 Fastest fingers: ' + who + ' \u00b7 ' + (res.ft / 1000).toFixed(1) + 's \u00b7 +' + FAST_BONUS);
       main.appendChild(f);
       if (Math.random() < 0.5) say(pick(['Fastest fingers goes to ' + who + '.', who + ' was quickest on the buzzer.', 'Lightning fingers from ' + who + '.']));
     }
     G.revealing = false;
-    schedule(() => showBoard(n), pub.k === 'price' || pub.k === 'quiz' || pub.k === 'tap' ? 9000 : 7500);
+    schedule(() => showBoard(n), pub.k === 'race' ? 11000 : pub.k === 'price' || pub.k === 'quiz' || pub.k === 'tap' ? 9000 : 7500);
   }
   function drawReveal(pub, prices, answers, res, ps) {
     const name = Object.fromEntries(ps.map((p) => [p.id, p.name]));
     $('clock') && $('clock').remove();
     $('tbar') && $('tbar').remove();
     const answered = Object.keys(answers).length;
+    if (pub.k === 'race') {
+      const box = $('racebox'); if (!box) return; box.innerHTML = '';
+      const cols = G.raceCols || colours(G.room);
+      box.appendChild(el('h1', null, res.list.length ? 'Race results \ud83c\udfc1' : 'The race didn\u2019t finish'));
+      const ul = el('ol', 'closest taps race');
+      res.list.slice(0, 6).forEach((x, i) => {
+        const li = el('li'); li.style.animationDelay = (i * 0.08) + 's';
+        const d = el('i', 'dot'); d.style.background = COLOURS[cols[x.id] || 0][1]; li.appendChild(d);
+        li.appendChild(document.createTextNode((['\ud83e\udd47 ', '\ud83e\udd48 ', '\ud83e\udd49 '][i] || ord(i + 1) + ' ') + name[x.id]));
+        li.appendChild(el('i', null, x.m + ' m \u00b7 +' + res.pts[x.id])); ul.appendChild(li);
+      });
+      box.appendChild(ul);
+      if (res.list.length > 6) box.appendChild(el('p', 'sub', '\u2026and ' + (res.list.length - 6) + ' more. Everyone scores.'));
+      if (res.fast) say(name[res.fast] + ' wins the race! ' + pick(['Get the champagne.', 'Somebody check that car for an engine swap.', 'Lewis who?', 'Absolutely flying.']));
+      else say('The race didn\u2019t finish. No points this time.');
+      return;
+    }
     if (pub.k === 'tap') {
       const box = $('tapbig'); box.innerHTML = '';
       box.appendChild(el('h1', null, res.list.length ? 'Tap totals' : 'Nobody tapped!'));
@@ -723,7 +841,7 @@ export async function host() {
   /* timers that the controls can pause or skip */
   function schedule(fn, ms) { G.next = fn; if (!G.paused) G.auto = setTimeout(() => { G.next = null; fn(); }, ms); }
   function clearTimers() { clearTimeout(G.timer); clearTimeout(G.auto); G.next = null; }
-  $('nextBtn').onclick = () => { const st = G.room.state || {}; if (st.phase === 'q') return reveal(st.r); if (G.next) { const f = G.next; clearTimers(); f(); } };
+  $('nextBtn').onclick = () => { const st = G.room.state || {}; if (st.phase === 'q' && G.raceOn && G.rfReady) return toRace({ pd: 'finish' }); if (st.phase === 'q') return reveal(st.r); if (G.next) { const f = G.next; clearTimers(); f(); } };
   $('pauseBtn').onclick = () => { G.paused = !G.paused; $('pauseBtn').textContent = G.paused ? 'Resume' : 'Pause'; if (!G.paused && G.next) { const f = G.next; clearTimers(); f(); } else clearTimeout(G.auto); };
   $('voiceBtn').onclick = () => { voiceOn = !voiceOn; $('voiceBtn').textContent = voiceOn ? 'Voice on' : 'Voice off'; if (!voiceOn) try { speechSynthesis.cancel(); } catch (e) {} };
   $('newBtn').onclick = async () => { if (!confirm('Close this room and start a new one?')) return; clearTimers(); sessionStorage.removeItem('liveCode'); try { await remove(R(code)); } catch (e) {} location.reload(); };
@@ -746,20 +864,48 @@ export async function phone() {
   main.innerHTML = '<p class="muted" style="text-align:center;margin-top:40px">Connecting\u2026</p>';
   try { await connect(); } catch (e) { main.innerHTML = '<div class="panel"><p>Couldn\u2019t connect. Check your signal and refresh.</p></div>'; return; }
 
-  let room = null, off = null, myAns = {};
+  let room = null, off = null, offCols = null, myAns = {};
   const savedName = localStorage.getItem('liveName') || '';
+  let myCol = +(localStorage.getItem('liveColour') || -1);
 
   function joinForm(msg) {
     if (off) { off(); off = null; }
+    raceEnd();
     main.innerHTML = '';
     const p = el('div', 'panel');
     p.innerHTML = '<h1>Join the <em>game</em></h1><p class="muted">Enter the code on the big screen and your name.</p>';
     const f = el('form');
     f.innerHTML = '<label class="field">Game code<input class="code" id="jCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>' +
       '<label class="field">Your name<input id="jName" maxlength="16" autocomplete="nickname" enterkeyhint="go"></label>' +
+      '<div class="field">Pick your colour <span class="muted" id="jColName"></span><small class="muted">It\u2019s your car in the race</small><div class="swatches" id="jCol" role="radiogroup" aria-label="Your colour"></div></div>' +
       '<button class="btn" type="submit">Join</button><p class="err" id="jErr"></p>';
     p.appendChild(f); main.appendChild(p);
     $('jCode').value = code; $('jName').value = savedName;
+    /* colours: the ones other players already have are greyed out, live, as people join */
+    let taken = {};
+    const drawCols = () => {
+      const box = $('jCol'); if (!box) return;
+      if (myCol >= 0 && taken[myCol]) myCol = -1;
+      if (myCol < 0) { myCol = COLOURS.findIndex((_, i) => !taken[i]); }
+      box.innerHTML = '';
+      COLOURS.forEach(([nm, hex], i) => {
+        const b = el('button', 'sw' + (i === myCol ? ' on' : '') + (taken[i] ? ' taken' : '')); b.type = 'button'; b.style.background = hex;
+        b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', i === myCol); b.setAttribute('aria-label', nm + (taken[i] ? ', taken by ' + taken[i] : ''));
+        b.disabled = !!taken[i]; b.onclick = () => { myCol = i; drawCols(); if (navigator.vibrate) navigator.vibrate(8); };
+        box.appendChild(b);
+      });
+      $('jColName').textContent = myCol >= 0 ? '\u00b7 ' + COLOURS[myCol][0] : '';
+    };
+    let watching = '';
+    const watchCols = () => {
+      const c = $('jCode').value.toUpperCase().replace(/[^A-Z]/g, '');
+      if (c === watching) return; watching = c;
+      if (offCols) { offCols(); offCols = null; }
+      taken = {}; drawCols();
+      if (c.length !== 4) return;
+      offCols = onValue(R(c, 'players'), (snap) => { taken = {}; Object.entries(snap.val() || {}).forEach(([id, pl]) => { if (id !== uid && typeof pl.c === 'number') taken[pl.c] = pl.name; }); drawCols(); }, () => {});
+    };
+    $('jCode').addEventListener('input', watchCols); watchCols();
     if (msg) $('jErr').textContent = msg;
     (code ? $('jName') : $('jCode')).focus();
     f.onsubmit = async (e) => {
@@ -773,9 +919,12 @@ export async function phone() {
       const taken = playersList(r).some((p) => p.id !== uid && p.name.toLowerCase() === n.toLowerCase());
       if (taken) return ($('jErr').textContent = 'Someone\u2019s already called ' + n + '. Add an initial?');
       if (playersList(r).length >= MAX_PLAYERS && !(r.players || {})[uid]) return ($('jErr').textContent = 'Sorry, this game is full (' + MAX_PLAYERS + ' players).');
-      try { await set(R(c, 'players/' + uid), { name: n, ts: serverTimestamp() }); }
+      if (myCol < 0) return ($('jErr').textContent = 'Pick a colour for your car.');
+      if (playersList(r).some((p) => p.id !== uid && p.c === myCol)) return ($('jErr').textContent = 'Someone just took ' + COLOURS[myCol][0] + '. Pick another colour.');
+      try { await set(R(c, 'players/' + uid), { name: n, ts: serverTimestamp(), c: myCol }); }
       catch (err) { return ($('jErr').textContent = 'Couldn\u2019t join. Try again.'); }
-      localStorage.setItem('liveName', n);
+      if (offCols) { offCols(); offCols = null; }
+      localStorage.setItem('liveName', n); localStorage.setItem('liveColour', String(myCol));
       code = c; history.replaceState(null, '', location.pathname + '?r=' + c + (EMU ? '&emu=1' : ''));
       listen();
     };
@@ -792,7 +941,7 @@ export async function phone() {
       joined = true;
       const inList = playersList(room).some((p) => p.id === uid);
       if (!inList) { remove(R(code, 'players/' + uid)); return joinForm('Sorry, this game is full.'); }
-      $('me').hidden = false; $('me').textContent = mine.name;
+      $('me').hidden = false; $('me').textContent = mine.name; $('me').style.setProperty('--c', COLOURS[colours(room)[uid] || 0][1]); $('me').classList.add('hasdot');
       render();
     });
   }
@@ -801,8 +950,15 @@ export async function phone() {
     const key = st.phase + ':' + st.r + ':' + st.endsAt + ':' + (st.phase === 'q' && ((room.answers || {})['r' + st.r] || {})[uid] ? 'done' : '') + (st.phase === 'reveal' || st.phase === 'board' ? ':' + sc + ':' + ls + ':' + playersList(room).length : '');
     if (key === lastKey) return;
     lastKey = key;
+    const racing = st.phase === 'q' && ((room.rounds || {})['r' + st.r] || {}).k === 'race';
+    if (!racing) raceEnd();
     main.innerHTML = '';
-    if (st.phase === 'lobby') return waitScreen('\ud83d\ude97', 'You\u2019re in, ' + room.players[uid].name + '!', 'Watch the big screen. The game starts soon.');
+    if (st.phase === 'lobby') {
+      waitScreen('\ud83d\ude97', 'You\u2019re in, ' + room.players[uid].name + '!', 'Watch the big screen. The game starts soon.');
+      const ci = colours(room)[uid] || 0, cl = el('p', 'mycol'); const d = el('i', 'dot'); d.style.background = COLOURS[ci][1];
+      cl.appendChild(d); cl.appendChild(document.createTextNode('Your car is ' + COLOURS[ci][0])); main.querySelector('.panel').appendChild(cl);
+      return;
+    }
     if (st.phase === 'q') return question(st);
     if (st.phase === 'reveal') return result(st);
     if (st.phase === 'board') return result(st, true);
@@ -814,6 +970,7 @@ export async function phone() {
   }
   function question(st) {
     const pub = (room.rounds || {})['r' + st.r]; if (!pub) return waitScreen('\u23f3', 'Get ready\u2026', '');
+    if (pub.k === 'race') return racePad(st);
     const done = ((room.answers || {})['r' + st.r] || {})[uid] || myAns['r' + st.r + ':' + st.endsAt];
     const showAt = st.endsAt - st.secs * 1000;
     if (!done && now() < showAt - 100) {
@@ -923,6 +1080,87 @@ export async function phone() {
     });
     draw();
   }
+  /* Race day: your car on top (drawn by the race itself, in its showroom mode), the item and BOOST buttons, and a
+     steering slider along the bottom: where your thumb is on the slider is where your car goes on the road.
+     Steering is sent up to 15 times a second, only when it changes; the big screen sends back your position. */
+  let RS = { key: '' };
+  function raceEnd() {
+    if (RS.iv) clearInterval(RS.iv);
+    if (RS.offFeed) { try { RS.offFeed(); } catch (e) {} }
+    if (RS.clock) cancelAnimationFrame(RS.clock);
+    if (RS.onMsg) window.removeEventListener('message', RS.onMsg);
+    RS.iv = RS.offFeed = RS.clock = RS.onMsg = null;
+  }
+  function racePad(st) {
+    const key = st.r + ':' + st.endsAt;
+    if (RS.key !== key) { raceEnd(); RS = { key, s: 0, i: 0, b: 0, sent: '', touched: false, feed: {}, bz: 0, hit: 0, used: false, boostT: 0 }; }
+    raceEnd();
+    const goAt = st.endsAt - st.secs * 1000, ci = colours(room)[uid] || 0;
+    const w = el('div', 'race');
+    const top = el('div', 'rtop');
+    const pos = el('div', 'rpos'); pos.innerHTML = '<b class="num">\u2013</b><small></small>'; top.appendChild(pos);
+    const clk = el('div', 'rclock num', String(st.secs)); top.appendChild(clk);
+    w.appendChild(top);
+    const view = el('div', 'rview');
+    const fr = el('iframe'); fr.title = 'Your car'; fr.setAttribute('aria-hidden', 'true'); fr.src = '/live/race/?show=' + ci + '&bg=%2310203a';
+    const ph = el('div', 'rph'); ph.innerHTML = '<i class="dot"></i><b>Your car</b><small>' + COLOURS[ci][0] + '</small>'; ph.querySelector('i').style.background = COLOURS[ci][1];
+    view.appendChild(ph); view.appendChild(fr);   /* the 3D car fades in once it has loaded; the placeholder covers the gap (and a phone that can't draw 3D) */
+    RS.onMsg = (e) => { if (e.source === fr.contentWindow && e.data && e.data.pd === 'showready') view.classList.add('ready'); };
+    window.addEventListener('message', RS.onMsg);
+    const msg = el('div', 'rmsg'); view.appendChild(msg);
+    w.appendChild(view);
+    const btns = el('div', 'rbtns');
+    const item = el('button', 'ritem'); item.type = 'button'; btns.appendChild(item);
+    const boost = el('button', 'rboost'); boost.type = 'button'; btns.appendChild(boost);
+    w.appendChild(btns);
+    const steer = el('div', 'rsteer'); steer.innerHTML = '<div class="rtrack"><span>\u25c0</span><span>\u25b6</span><i class="rknob"></i></div><p>Slide to steer</p>';
+    w.appendChild(steer);
+    main.appendChild(w);
+    const knob = steer.querySelector('.rknob'), track = steer.querySelector('.rtrack');
+    knob.style.background = COLOURS[ci][1];
+    const toShow = () => { try { fr.contentWindow.postMessage({ pd: 'show', s: RS.s, boost: RS.feed.bo === 2 || now() < RS.boostT, hit: RS.hit }, location.origin); } catch (e) {} };
+    const drawKnob = () => { knob.style.left = 'calc(42px + (100% - 84px) * ' + ((RS.s + 1) / 2).toFixed(3) + ')'; };
+    const drawBtns = () => {
+      const it = RS.feed.it || '';
+      item.disabled = !it; item.innerHTML = it ? '<b>' + (ITEM_NAMES[it] || it) + '</b><small>Tap to use</small>' : '<b>No item</b><small>Drive through \u00a3 tags</small>';
+      item.classList.toggle('has', !!it);
+      const on = RS.feed.bo === 2 || now() < RS.boostT;
+      boost.disabled = RS.used && !on; boost.classList.toggle('on', on); boost.classList.toggle('used', RS.used && !on);
+      boost.innerHTML = on ? '<b>\ud83d\ude80 BOOST!</b><small>Hold on\u2026</small>' : RS.used ? '<b>Boost used</b><small>One a race</small>' : '<b>\ud83d\ude80 BOOST</b><small>5 seconds \u00b7 once</small>';
+    };
+    const send = () => {
+      const k = RS.s.toFixed(2) + '|' + RS.i + '|' + RS.b;
+      if (k === RS.sent || !RS.touched) return; RS.sent = k;
+      set(ref(db, 'pi/livesteer/' + code + '/' + uid), { s: +RS.s.toFixed(2), i: RS.i, b: RS.b }).catch(() => {});
+    };
+    const setS = (e) => { const r = track.getBoundingClientRect(); RS.s = Math.max(-1, Math.min(1, ((e.clientX - r.left - 42) / Math.max(1, r.width - 84)) * 2 - 1)); RS.touched = true; drawKnob(); toShow(); };
+    steer.addEventListener('pointerdown', (e) => { e.preventDefault(); try { steer.setPointerCapture(e.pointerId); } catch (x) {} setS(e); send(); });
+    steer.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') setS(e); });
+    item.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!RS.feed.it || now() < goAt) return; RS.i++; RS.touched = true; RS.feed.it = ''; drawBtns(); send(); if (navigator.vibrate) navigator.vibrate(25); });
+    boost.addEventListener('pointerdown', (e) => { e.preventDefault(); if (RS.used || now() < goAt) return; RS.used = true; RS.b++; RS.touched = true; RS.boostT = now() + 5000; drawBtns(); send(); toShow(); if (navigator.vibrate) navigator.vibrate([40, 30, 80]); });
+    RS.iv = setInterval(() => { if (!w.isConnected) return raceEnd(); send(); }, 66);
+    RS.offFeed = onValue(ref(db, 'pi/livefeed/' + code + '/' + uid), (snap) => {
+      const f = snap.val(); if (!f) return;
+      const bumped = f.bz && f.bz !== RS.bz; RS.bz = f.bz || 0; RS.feed = f;
+      if (bumped) { RS.hit++; if (navigator.vibrate) navigator.vibrate(Math.min(200, f.bz)); }
+      pos.querySelector('b').textContent = ord(f.p); pos.querySelector('small').textContent = 'of ' + f.n;
+      pos.classList.toggle('lead', f.p === 1);
+      if (typeof f.c === 'number' && f.c !== ci) { /* the big screen gave this phone a different colour (two people picked the same one at once) */ knob.style.background = COLOURS[f.c][1]; if (!RS.recol) { RS.recol = true; view.classList.remove('ready'); ph.querySelector('i').style.background = COLOURS[f.c][1]; ph.querySelector('small').textContent = COLOURS[f.c][0]; fr.src = '/live/race/?show=' + f.c + '&bg=%2310203a'; } }
+      drawBtns(); toShow();
+    }, () => {});
+    let lastLab = '';
+    const tick = () => {
+      if (!w.isConnected) return;
+      const t = now(), left = Math.max(0, Math.ceil((st.endsAt - t) / 1000));
+      clk.textContent = t < goAt ? st.secs : left; clk.classList.toggle('low', t >= goAt && left <= 10);
+      const lab = t < goAt ? (t < goAt - RACE_COUNT ? 'Get ready\u2026 pick your lane' : String(Math.max(1, Math.ceil((goAt - t) / 1000)))) : t < goAt + 900 ? 'GO!' : t >= st.endsAt ? 'Finish! \ud83c\udfc1' : '';
+      if (lab !== lastLab) { msg.textContent = lab; msg.classList.toggle('show', !!lab); lastLab = lab; if (lab === 'GO!' && navigator.vibrate) navigator.vibrate(60); }
+      if (RS.boostT && t > RS.boostT && !boost.classList.contains('used')) { drawBtns(); toShow(); }
+      RS.clock = requestAnimationFrame(tick);
+    };
+    drawKnob(); drawBtns(); tick();
+    fr.addEventListener('load', () => setTimeout(toShow, 300));
+  }
   /* Put them in order: drag the rows (or use the arrows), Check, clues after a wrong try */
   let ordState = { key: '' };
   function orderPad(st, pub, send) {
@@ -1001,7 +1239,12 @@ export async function phone() {
     const pts = ((room.last || {})[uid]) || 0, rows = standings(room), pos = rows.findIndex((p) => p.id === uid) + 1, total = ((room.scores || {})[uid]) || 0;
     const w = el('div', 'panel res');
     let em, title, line = '';
-    if (!ans) { em = '\u23f0'; title = 'Too slow!'; line = 'No answer this round.'; }
+    if (pub.k === 'race') {
+      const p = RS.feed && RS.feed.p, n = RS.feed && RS.feed.n;
+      em = p === 1 ? '\ud83c\udfc6' : p && p <= 3 ? '\ud83c\udfc1' : '\ud83d\ude97'; title = p ? 'You finished ' + ord(p) + '!' : 'Race over!';
+      line = p === 1 ? 'Winner winner. Nobody could catch you.' : p && n && p === n && n > 2 ? 'Last, but you looked good doing it.' : 'Points for everyone, more the higher you finish.';
+    }
+    else if (!ans) { em = '\u23f0'; title = 'Too slow!'; line = 'No answer this round.'; }
     else if (pub.k === 'order') {
       const o = ORDER.filter((s) => pub[s] && pub[s].p).sort((x, y) => pub[x].p - pub[y].p).join('');
       const right = o.length === 4 ? [...ans.o].filter((s, i) => s === o[i]).length : 0, perfect = right === 4;
@@ -1023,7 +1266,8 @@ export async function phone() {
     if (line) w.appendChild(el('p', 'muted', line));
     if (w.oans) w.appendChild(w.oans);
     w.appendChild(el('div', 'pts num', '+' + pts + ' pts'));
-    if (pub.f === uid) w.appendChild(el('div', 'fastme', pub.k === 'tap' ? '\ud83d\udc46 Top tapper! (+' + FAST_BONUS + ' included)' : '\u26a1 Fastest fingers! (+' + FAST_BONUS + ' included)'));
+    if (pub.f === uid && pub.k === 'race') w.appendChild(el('div', 'fastme', '\ud83c\udfc6 Race winner! (+' + FAST_BONUS + ' included)'));
+    else if (pub.f === uid) w.appendChild(el('div', 'fastme', pub.k === 'tap' ? '\ud83d\udc46 Top tapper! (+' + FAST_BONUS + ' included)' : '\u26a1 Fastest fingers! (+' + FAST_BONUS + ' included)'));
     const s = el('div', 'stat');
     s.innerHTML = '<div class="num">' + total.toLocaleString('en-GB') + '<small>Points</small></div><div class="num">' + (pos ? ord(pos) : '-') + '<small>of ' + rows.length + '</small></div>';
     w.appendChild(s);
