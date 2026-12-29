@@ -170,9 +170,13 @@ const LINES = {
     tap: ['Bonus round! Press the button as many times as you can in five seconds.', 'Bonus round! Get your thumbs ready. Tap as fast as you can for five seconds.'],
     tapQual: ['Bonus round, and it\u2019s qualifying for the race! Tap as fast as you can for five seconds. Most taps starts on pole.', 'Qualifying time! Tap the button as fast as you can for five seconds. The more you tap, the further up the grid you start the race.'],
     race: ['Race day! Grab your phones. Slide to steer, and save your boost for when it matters.', 'It\u2019s race day! Phones out. Slide to steer, one boost each, use it wisely.'],
+    jr1: ['Three races, and the grid flips every time. Win one and you start the next from the back. Phones out, slide to steer.', 'Welcome to the championship. Three races, reverse grids. Slide to steer, one boost a race.'],
+    jr2: ['Race two. Reverse grid! {W} won the last one, so they start at the back.', 'Race two, and the grid is flipped. {W}, off you go to the back of the queue.'],
+    jr3: ['Final race! Reverse grid again. {W} starts at the back.', 'Last race, everything to play for. {W} won the last one, so they start from the back.'],
     order: ['Put them in order, cheapest first. Drag them on your phone.', 'Four cars. Cheapest at the top, dearest at the bottom. Go!'],
     price: ['Type the price. Closest wins.', 'What\u2019s the price? Get your thumbs out. Closest wins.', 'Name your price. Nearest one takes it.']
   },
+  champ: ['{1} is the race champion! Pop the champagne.', 'And the champion of the day is {1}! Take a lap of honour.'],
   allRight: ['Everyone got it. Too easy, I\u2019ll make the next one harder.', 'A clean sweep. Are you lot cheating?'],
   noneRight: ['Nobody got that one. Not one of you. Brilliant.', 'Zero. Absolutely nobody. I\u2019m speechless.'],
   win1: [
@@ -355,7 +359,7 @@ export async function host() {
   const joinUrl = 'https://whatstheprice.co.uk/live/join/?r=' + code;
   const localJoin = location.origin + '/live/join/?r=' + code + (EMU ? '&emu=1' : '');
 
-  const G = { room: null, rounds: 10, tap: true, race: true, rf: null, rfReady: false, raceOn: false, raceRes: null, raceOff: [], qual: null, kinds: ['more', 'hilo', 'price', 'quiz', 'order'], plan: [], prices: {}, timer: null, auto: null, paused: false, seen: new Set(), revealing: false };
+  const G = { room: null, rounds: 10, tap: true, race: true, jr: false, lastRace: null, feedClr: null, rf: null, rfReady: false, raceOn: false, raceRes: null, raceOff: [], qual: null, kinds: ['more', 'hilo', 'price', 'quiz', 'order'], plan: [], prices: {}, timer: null, auto: null, paused: false, seen: new Set(), revealing: false };
   onValue(R(code), (s) => {
     const prev = G.room; G.room = s.val() || {};
     if (!s.exists()) return;
@@ -408,6 +412,10 @@ export async function host() {
       const start = el('button', 'btn', 'Start the game'); start.id = 'start'; start.type = 'button';
       start.onclick = () => startGame();
       go.appendChild(start);
+      /* Dan, 29 Dec: a race-only game. Three races; each race's grid is the last one's finishing order flipped */
+      const jr = el('button', 'btn ghost', 'Just race \ud83c\udfc1'); jr.id = 'jrace'; jr.type = 'button'; jr.appendChild(el('small', null, '3 races \u00b7 reverse grids'));
+      jr.onclick = () => startGame(true);
+      go.appendChild(jr);
       const cnt = el('span', 'sub'); cnt.id = 'count'; cnt.style.margin = '0'; go.appendChild(cnt);
       r.appendChild(go);
       if (!MUSIC.started) { const mh = el('p', 'sub', '\ud83c\udfb5 Click anywhere to start the music'); mh.id = 'musicHint'; mh.style.margin = '14px 0 0'; mh.style.fontSize = '18px'; r.appendChild(mh); }
@@ -424,12 +432,19 @@ export async function host() {
       if (!G.seen.has(p.id)) { G.seen.add(p.id); SFX.join(); }
     });
     $('count').textContent = ps.length + ' of ' + MAX_PLAYERS + ' players';
-    $('start').disabled = !ps.length;
+    $('start').disabled = !ps.length; $('jrace').disabled = !ps.length;
   }
 
   /* ---- game ---- */
-  async function startGame() {
+  async function startGame(jr) {
     audio(); SFX.start();
+    G.jr = !!jr; G.lastRace = null;
+    if (G.jr) {   /* Just race: three races, nothing else */
+      G.plan = ['race', 'race', 'race']; G.prices = {}; G.qual = null; raceFrame();
+      await update(R(code), { scores: null, last: null, answers: null, rounds: null });
+      say('Right then, let\u2019s race!');
+      return nextRound(1);
+    }
     await poolP;
     if (POOL.length < 10) { toast('The cars haven\u2019t loaded. Refresh and try again.'); return; }
     USED = new Set(); USED_Q = new Set(); G.plan = plan(G.rounds, G.kinds); G.prices = {}; G.qual = null;
@@ -453,7 +468,8 @@ export async function host() {
     if (k === 'race') { G.raceRes = null; G.raceAsked = false; try { await remove(ref(db, 'pi/livesteer/' + code)); await remove(ref(db, 'pi/livefeed/' + code)); } catch (e) {} }
     await update(R(code), { state: { phase: 'q', r: n, of: G.plan.length, secs, endsAt }, ['rounds/r' + n]: built.pub, last: null });
     drawQuestion(n, built.pub, secs, endsAt);
-    say(pick(LINES.round[k === 'tap' && G.plan.includes('race') ? 'tapQual' : k]));
+    if (G.jr) say(fill(pick(LINES.round[n === 1 ? 'jr1' : n === G.plan.length ? 'jr3' : 'jr2']), { W: lastWinner() }));
+    else say(pick(LINES.round[k === 'tap' && G.plan.includes('race') ? 'tapQual' : k]));
     if (k === 'quiz') say(built.pub.q);
     const tick = () => {
       const left = (endsAt - now()) / 1000;
@@ -465,7 +481,7 @@ export async function host() {
   }
   function introCard(n, k, showAt) {
     const intro = el('div', 'intro');
-    intro.innerHTML = '<span class="tag">Round ' + n + ' of ' + G.plan.length + '</span>';
+    intro.innerHTML = '<span class="tag">' + roundTag(n) + '</span>';
     intro.appendChild(el('h1', null, TITLES[k]));
     document.body.appendChild(intro);
     setTimeout(() => { intro.classList.add('out'); setTimeout(() => intro.remove(), 400); }, Math.max(0, showAt - now()));
@@ -475,7 +491,7 @@ export async function host() {
     MUSIC.mode('party');
     const showAt = endsAt - secs * 1000, goAt = showAt + TAP_READY;
     const h = el('div', 'qhead');
-    h.appendChild(el('span', 'tag', 'Round ' + n + ' of ' + G.plan.length));
+    h.appendChild(el('span', 'tag', roundTag(n)));
     h.appendChild(el('h2', null, 'Bonus round'));
     const ans = el('div', 'answered'); ans.id = 'answered'; h.appendChild(ans);
     const clock = el('div', 'clock num', String(TAP_SECS)); clock.id = 'clock'; h.appendChild(clock);
@@ -524,7 +540,14 @@ export async function host() {
       set(ref(db, 'pi/livefeed/' + code + '/' + m.id), fb).catch(() => {});
     } else if (m.pd === 'done' && G.raceOn) { G.raceRes = Array.isArray(m.results) ? m.results : []; const st = G.room.state || {}; if (st.phase === 'q') reveal(st.r); }
   });
+  const roundTag = (n) => (G.jr ? 'Race ' : 'Round ') + n + ' of ' + G.plan.length;
+  function lastWinner() { const id = G.lastRace && G.lastRace[0]; return (playersList(G.room).find((p) => p.id === id) || {}).name || 'The winner'; }
   function raceGrid() {   /* qualifying: tap round order (most taps on pole), then everyone else by the leaderboard */
+    if (G.jr) {   /* Just race: race 1 is a random grid; after that the last race's finishing order flipped, so its winner starts at the back (anyone without a result goes up front) */
+      const ps = playersList(G.room).map((p) => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+      const fin = G.lastRace || [], at = (p) => fin.indexOf(p.id);
+      return ps.sort((a, b) => at(b) - at(a)).sort((a, b) => (at(a) < 0 ? 0 : 1) - (at(b) < 0 ? 0 : 1));
+    }
     const rows = standings(G.room), q = G.qual || [];
     const rank = (p) => { const i = q.indexOf(p.id); return i >= 0 ? i : 100 + rows.findIndex((r) => r.id === p.id); };
     return rows.slice().sort((a, b) => rank(a) - rank(b));
@@ -533,7 +556,7 @@ export async function host() {
     main.innerHTML = '';
     MUSIC.mode('party');
     const h = el('div', 'qhead');
-    h.appendChild(el('span', 'tag', 'Round ' + n + ' of ' + G.plan.length));
+    h.appendChild(el('span', 'tag', roundTag(n)));
     h.appendChild(el('h2', null, 'Race day'));
     main.appendChild(h);
     const box = el('div', 'tapbig'); box.id = 'racebox'; box.appendChild(el('h1', null, 'Starting the race\u2026')); main.appendChild(box);
@@ -541,7 +564,7 @@ export async function host() {
     raceFrame();
     const grid = raceGrid(), cols = colours(G.room); G.raceCols = cols;
     const qualTap = !!(G.qual && G.qual.length);
-    G.raceOn = true;
+    G.raceOn = true; clearTimeout(G.feedClr);
     const start = () => {
       if (!G.raceOn) return;
       if (!G.rfReady) return setTimeout(start, 250);   /* still loading (it was started at the beginning of the game, so this is rare) */
@@ -552,7 +575,7 @@ export async function host() {
       G.raceOff = [onChildAdded(sref, fwd), onChildChanged(sref, fwd)];
       if (grid[0]) {
         const pole = el('div', 'polebar'); pole.id = 'polebar';
-        pole.textContent = '\ud83c\udfc1 ' + (qualTap ? 'Grid set by the tap round: ' : 'Grid set by the leaderboard: ') + grid[0].name + ' starts on pole';
+        pole.textContent = '\ud83c\udfc1 ' + (G.jr ? (G.lastRace ? 'Reverse grid: ' + lastWinner() + ' starts at the back. ' : 'Random grid: ') : qualTap ? 'Grid set by the tap round: ' : 'Grid set by the leaderboard: ') + grid[0].name + ' starts on pole';
         document.body.appendChild(pole); setTimeout(() => pole.remove(), 6500);
         say(grid[0].name + ' starts on pole.');
       }
@@ -565,7 +588,7 @@ export async function host() {
     if (G.rf) { G.rf.classList.remove('on'); toRace({ pd: 'stop' }); }
     const pb = $('polebar'); if (pb) pb.remove();
     remove(ref(db, 'pi/livesteer/' + code)).catch(() => {});
-    setTimeout(() => remove(ref(db, 'pi/livefeed/' + code)).catch(() => {}), 12000);   /* the phones show their finishing place from it first */
+    clearTimeout(G.feedClr); G.feedClr = setTimeout(() => remove(ref(db, 'pi/livefeed/' + code)).catch(() => {}), 12000);   /* the phones show their finishing place from it first */
   }
   function raceScore(results, ps) {
     const ids = new Set(ps.map((p) => p.id)), list = (results || []).filter((x) => ids.has(x.id)).sort((a, b) => a.pos - b.pos), pts = {}, n = list.length;
@@ -580,7 +603,7 @@ export async function host() {
     MUSIC.mode('think');
     const title = pub.k === 'quiz' ? 'Trivia' : TITLES[pub.k];
     const h = el('div', 'qhead');
-    h.appendChild(el('span', 'tag', 'Round ' + n + ' of ' + G.plan.length));
+    h.appendChild(el('span', 'tag', roundTag(n)));
     h.appendChild(el('h2', null, title));
     const ans = el('div', 'answered'); ans.id = 'answered'; h.appendChild(ans);
     const clock = el('div', 'clock num', String(secs)); clock.id = 'clock'; h.appendChild(clock);
@@ -654,6 +677,7 @@ export async function host() {
     if (pub.k === 'race') raceStop();
     const res = pub.k === 'race' ? raceScore(G.raceRes, ps) : score(pub, prices, answers, st.secs, st.endsAt);
     if (pub.k === 'tap') G.qual = res.list.map((x) => x.id);
+    if (pub.k === 'race' && res.list.length) G.lastRace = res.list.map((x) => x.id);
     const scores = { ...(G.room.scores || {}) }, last = {};
     ps.forEach((p) => { last[p.id] = res.pts[p.id] || 0; scores[p.id] = (scores[p.id] || 0) + last[p.id]; });
     const upd = { 'state/phase': 'reveal', scores, last };
@@ -777,7 +801,7 @@ export async function host() {
     const rows = standings(G.room);
     main.innerHTML = '';
     const b = el('div', 'board');
-    b.appendChild(el('h2', null, n >= G.plan.length ? 'Final scores coming up\u2026' : 'Leaderboard'));
+    b.appendChild(el('h2', null, n >= G.plan.length ? 'Final scores coming up\u2026' : G.jr ? 'Championship standings' : 'Leaderboard'));
     const list = el('div', 'rows');
     rows.slice(0, 8).forEach((p, i) => {
       const r = el('div', 'row'); r.style.animationDelay = (i * 0.07) + 's';
@@ -814,7 +838,7 @@ export async function host() {
     b.appendChild(rest);
     const again = el('div', 'go'); again.style.justifyContent = 'center';
     const btn = el('button', 'btn', 'Play again'); btn.type = 'button';
-    btn.onclick = async () => { await update(R(code), { state: { phase: 'lobby', r: 0 }, scores: null, last: null, answers: null, rounds: null }); main.innerHTML = ''; drawLobby(); };
+    btn.onclick = toLobby;
     again.appendChild(btn); b.appendChild(again);
     main.appendChild(b);
     setTimeout(() => { SFX.fanfare(); confetti(); }, 900);
@@ -825,7 +849,7 @@ export async function host() {
     if (rows[1] && rows[1].score === rows[0].score) say(LINES.tie);
     if (rows[2]) say(fill(pick(LINES.win3), map));
     if (rows[1]) say(fill(pick(LINES.win2), map));
-    say(fill(pick(LINES.win1), map));
+    say(fill(pick(G.jr ? LINES.champ : LINES.win1), map));
     if (rows.length >= 5) say(fill(pick(LINES.last), map));
   }
   function confetti() {
@@ -844,6 +868,16 @@ export async function host() {
   $('nextBtn').onclick = () => { const st = G.room.state || {}; if (st.phase === 'q' && G.raceOn && G.rfReady) return toRace({ pd: 'finish' }); if (st.phase === 'q') return reveal(st.r); if (G.next) { const f = G.next; clearTimers(); f(); } };
   $('pauseBtn').onclick = () => { G.paused = !G.paused; $('pauseBtn').textContent = G.paused ? 'Resume' : 'Pause'; if (!G.paused && G.next) { const f = G.next; clearTimers(); f(); } else clearTimeout(G.auto); };
   $('voiceBtn').onclick = () => { voiceOn = !voiceOn; $('voiceBtn').textContent = voiceOn ? 'Voice on' : 'Voice off'; if (!voiceOn) try { speechSynthesis.cancel(); } catch (e) {} };
+  /* Dan, 29 Dec: straight back to the lobby from anywhere, same room code, everyone stays joined */
+  async function toLobby() {
+    clearTimers(); G.revealing = false;
+    if (G.raceOn) raceStop();
+    document.querySelectorAll('.intro, .polebar, .fast, .toast').forEach((x) => x.remove());
+    try { speechSynthesis.cancel(); } catch (e) {}
+    await update(R(code), { state: { phase: 'lobby', r: 0 }, scores: null, last: null, answers: null, rounds: null });
+    main.innerHTML = ''; drawLobby();
+  }
+  $('lobbyBtn').onclick = () => { const ph = (G.room.state || {}).phase; if (ph && ph !== 'lobby' && ph !== 'end' && !confirm('End this game and go back to the lobby? Everyone stays in the room.')) return; toLobby(); };
   $('newBtn').onclick = async () => { if (!confirm('Close this room and start a new one?')) return; clearTimers(); sessionStorage.removeItem('liveCode'); try { await remove(R(code)); } catch (e) {} location.reload(); };
   document.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); $('nextBtn').click(); } });
   function toast(t) { const d = el('div', 'toast', t); document.body.appendChild(d); setTimeout(() => d.remove(), 4000); }
