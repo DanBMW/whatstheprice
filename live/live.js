@@ -511,7 +511,7 @@ export async function host() {
   /* ---- race day ---- */
   function raceFrame() {   /* loaded at the start of the game, hidden, so the race starts straight away when its turn comes */
     if (G.rf) return;
-    const f = el('iframe', 'raceframe'); f.src = '/live/race/?race'; f.title = 'Race'; f.allow = 'autoplay'; f.setAttribute('aria-hidden', 'true');
+    const f = el('iframe', 'raceframe'); f.src = '/live/race/?race&v=2'; f.title = 'Race'; f.allow = 'autoplay'; f.setAttribute('aria-hidden', 'true');
     document.body.appendChild(f); G.rf = f;
   }
   const toRace = (m) => { try { G.rf && G.rf.contentWindow.postMessage(m, location.origin); } catch (e) {} };
@@ -1102,7 +1102,7 @@ export async function phone() {
     const clk = el('div', 'rclock num', String(st.secs)); top.appendChild(clk);
     w.appendChild(top);
     const view = el('div', 'rview');
-    const fr = el('iframe'); fr.title = 'Your car'; fr.setAttribute('aria-hidden', 'true'); fr.src = '/live/race/?show=' + ci + '&bg=%2310203a';
+    const fr = el('iframe'); fr.title = 'Your car'; fr.setAttribute('aria-hidden', 'true'); fr.src = '/live/race/?show=' + ci + '&bg=%2310203a&v=2';
     const ph = el('div', 'rph'); ph.innerHTML = '<i class="dot"></i><b>Your car</b><small>' + COLOURS[ci][0] + '</small>'; ph.querySelector('i').style.background = COLOURS[ci][1];
     view.appendChild(ph); view.appendChild(fr);   /* the 3D car fades in once it has loaded; the placeholder covers the gap (and a phone that can't draw 3D) */
     RS.onMsg = (e) => { if (e.source === fr.contentWindow && e.data && e.data.pd === 'showready') view.classList.add('ready'); };
@@ -1130,15 +1130,15 @@ export async function phone() {
     };
     const send = () => {
       const k = RS.s.toFixed(2) + '|' + RS.i + '|' + RS.b;
-      if (k === RS.sent || !RS.touched) return; RS.sent = k;
+      if (k === RS.sent || !RS.touched) return; RS.sent = k; RS.sentAt = now();
       set(ref(db, 'pi/livesteer/' + code + '/' + uid), { s: +RS.s.toFixed(2), i: RS.i, b: RS.b }).catch(() => {});
     };
     const setS = (e) => { const r = track.getBoundingClientRect(); RS.s = Math.max(-1, Math.min(1, ((e.clientX - r.left - 42) / Math.max(1, r.width - 84)) * 2 - 1)); RS.touched = true; drawKnob(); toShow(); };
     steer.addEventListener('pointerdown', (e) => { e.preventDefault(); try { steer.setPointerCapture(e.pointerId); } catch (x) {} setS(e); send(); });
-    steer.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') setS(e); });
+    steer.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') { setS(e); if (now() - (RS.sentAt || 0) >= 40) send(); } });   /* straight away, at most 25 a second; the timer catches the last move */
     item.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!RS.feed.it || now() < goAt) return; RS.i++; RS.touched = true; RS.feed.it = ''; drawBtns(); send(); if (navigator.vibrate) navigator.vibrate(25); });
     boost.addEventListener('pointerdown', (e) => { e.preventDefault(); if (RS.used || now() < goAt) return; RS.used = true; RS.b++; RS.touched = true; RS.boostT = now() + 5000; drawBtns(); send(); toShow(); if (navigator.vibrate) navigator.vibrate([40, 30, 80]); });
-    RS.iv = setInterval(() => { if (!w.isConnected) return raceEnd(); send(); }, 66);
+    RS.iv = setInterval(() => { if (!w.isConnected) return raceEnd(); send(); }, 40);
     RS.offFeed = onValue(ref(db, 'pi/livefeed/' + code + '/' + uid), (snap) => {
       const f = snap.val(); if (!f) return;
       const bumped = f.bz && f.bz !== RS.bz; RS.bz = f.bz || 0; RS.feed = f;

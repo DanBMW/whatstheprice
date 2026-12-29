@@ -555,10 +555,11 @@ const blobShadow = new THREE.Mesh(G.plane, new THREE.MeshBasicMaterial({ map: sh
 blobShadow.rotation.x = -Math.PI / 2; blobShadow.scale.set(2.8, 5.6, 1); world.add(blobShadow);
 
 // ---------- course layout ----------
-const CH = 30, HALF = 7.6, ZLEN = 18 * CH;
+const CH = 30, HALF = RACE ? 11 : 7.6, ZLEN = 18 * CH;   // races run on a wider road: up to 15 cars side by side
 const SNOW = 0, ICE = 1, CITY = 2, LAVA = 3;
 const ZONES = [{ name: 'Snowy Farm', grip: 13 }, { name: 'Frozen Lake', grip: 3.4 }, { name: 'City Rooftops', grip: 12 }, { name: 'Lava Canyon', grip: 12 }];   // grip 12-13: snappy, almost no overshoot; ice stays slippery
-const zoneOf = i => Math.floor(i / 18) % 4;
+let ZOFF = 0;   // races start in a random zone; the solo game always starts on the farm
+const zoneOf = i => (Math.floor(i / 18) + ZOFF) % 4;
 const zoneAtZ = z => zoneOf(Math.max(0, Math.floor(-z / CH)));
 let chunks = [], obs = [], gaps = [], nextChunk = 0;
 
@@ -599,14 +600,14 @@ const platInfo = z => zoneAtZ(z) === LAVA ? lavaInfo(z) : { c: 0, hw: HALF };
 // lava path: centre line and half width at a given z
 function lavaInfo(z){
   const d = -z, into = d - Math.floor(d / ZLEN) * ZLEN, edge = Math.min(into, ZLEN - into), t = smooth(12, 50, edge);
-  const hwN = 3.1 - Math.min(1, d / 5000) * .5, hw = lerp(HALF, hwN, t);
+  const hwN = RACE ? 7.5 : 3.1 - Math.min(1, d / 5000) * .5, hw = lerp(HALF, hwN, t);   // races keep a 15 m road through the canyon
   let c = (3.0 * Math.sin(d * .028) + 1.4 * Math.sin(d * .067 + 1.3)) * t; c = clamp(c, -HALF + hw, HALF - hw);
   return { c, hw };
 }
 const inGap = z => gaps.some(g => z < g.z1 && z > g.z2);
 
 // carvable snow lane
-const GX = 38, GY = 75;
+const GX = RACE ? 54 : 38, GY = 75;
 function snowLane(z0){
   const g = new THREE.PlaneGeometry(2 * HALF, CH, GX, GY); g.rotateX(-Math.PI / 2); g.translate(0, 0, z0 - CH / 2);
   const p = g.attributes.position, uv = g.attributes.uv, col = new Float32Array(p.count * 3);
@@ -714,6 +715,25 @@ function ramp(ch, x, z, wide = 1){ const r = new THREE.Mesh(rampGeo, matRamp); r
 function boostPad(ch, x, z){ const p = new THREE.Mesh(G.plane, matBoost); p.rotation.x = -Math.PI / 2; p.position.set(x, .03, z); p.scale.set(2.6, 4, 1); ch.g.add(p); addObs(ch, { x, z, w: 2.6, l: 4, h: 0, kind: 'boost' }); }
 function plough(ch, z){ const x = rnd(-HALF + 2, HALF - 2), m = new THREE.Mesh(PLOUGH, matV); m.position.set(x, 0, z); m.rotation.y = Math.PI; m.castShadow = m.receiveShadow = true; ch.g.add(m); addObs(ch, { x, z, w: 3.3, l: 4.4, h: 2.6, kind: 'hit', mesh: m, vx: (Math.random() < .5 ? -1 : 1) * rnd(1, 2.2) }); lastRow = { z, x: clamp(x > 0 ? x - 4 : x + 4, -HALF + 2.4, HALF - 2.4) }; }   // the next row expects you on the far side of the plough
 
+// race course: never a wall. At most two things in a row, well apart, so a pack of 15 always has room;
+// about a third of the stretches are clear road
+function raceProp(ch, x, z){
+  const b = ch.nb, r = Math.random();
+  if (ch.zone === CITY){ if (r < .4){ acUnit(b, x, 0, z); addObs(ch, { x, z, w: 1.8, l: 1.5, h: 1.2, kind: 'hit' }); } else if (r < .7){ skylight(b, x, 0, z); addObs(ch, { x, z, w: 2.2, l: 2.2, h: 1.3, kind: 'hit' }); } else { solar(b, x, 0, z); addObs(ch, { x, z, w: 2.6, l: 1.5, h: 1.1, kind: 'hit' }); } return; }
+  if (ch.zone === ICE){ if (r < .55){ igloo(b, x, 0, z, .8, rnd(-.5, .5)); addObs(ch, { x, z, w: 2.6, l: 2.6, h: 1.25, kind: 'hit' }); } else { snowman(b, x, 0, z, .8); addObs(ch, { x, z, w: 1.6, l: 1.6, h: 3, kind: 'hit' }); } return; }
+  if (r < .4){ hay(b, x, 0, z, rnd(-.2, .2)); addObs(ch, { x, z, w: 1.8, l: 1.7, h: 1.6, kind: 'hit' }); }
+  else if (r < .7){ snowman(b, x, 0, z, .85); addObs(ch, { x, z, w: 1.7, l: 1.7, h: 3, kind: 'hit' }); }
+  else { b.add(pick(ROCK_S), null, mx(x, .2, z, 0, rnd(0, 6), 0, 1.25, 1.2, 1.25)); addObs(ch, { x, z, w: 2.2, l: 2.2, h: 1.5, kind: 'hit' }); }
+}
+function raceFill(ch, gz){
+  const z0 = ch.z0, roll = Math.random(), z = z0 - rnd(8, CH - 8), X = () => rnd(-HALF + 2.5, HALF - 2.5);
+  if (ch.i < 3 || Math.abs(z - gz) < 16){ if (Math.random() < .6) tagLine(ch, z0 - rnd(4, 20), rnd(-HALF + 2, HALF - 2)); return; }   // a clear start
+  if (roll < .32){}   // clear road
+  else if (roll < .52){ boostPad(ch, X(), z); if (Math.random() < .5) boostPad(ch, X(), z - 8); }
+  else if (roll < .64){ const x = X(); ramp(ch, x, z, 1.3); for (let k = 0; k < 5; k++) addTag(ch, x, 1.6 + Math.sin(k / 4 * Math.PI) * 2.4, z - 5 - k * 3); }
+  else { const a = X(); raceProp(ch, a, z); if (Math.random() < .45){ let b = X(), n = 0; while (Math.abs(b - a) < 7 && n++ < 8) b = X(); if (Math.abs(b - a) >= 7) raceProp(ch, b, z - rnd(-2, 2)); } }
+  if (Math.random() < .65) tagLine(ch, z0 - rnd(2, 20), rnd(-HALF + 2, HALF - 2));
+}
 function blockers(ch, z, diff){
   const gap = gapAt(z), gw = 4.4 - diff * 1.1, b = ch.nb;
   [-6, -3, 0, 3, 6].filter(x => Math.abs(x - gap) > gw / 2 + 1.1 && Math.random() < .5 + diff * .4).forEach(x => {
@@ -800,6 +820,7 @@ function fill(ch){
   const z0 = ch.z0, diff = Math.min(1, ch.i / 70);
   const g = ch.gaps[0], gz = g ? g.z1 : 1e9;
   if (g){ const L = platInfo(g.z1 + 2.2); ramp(ch, L.c, g.z1 + 2.2, (2 * L.hw) / 3.4); for (let k = 0; k < 5; k++){ const zz = g.z1 - 1 - k * 2.2; addTag(ch, platInfo(zz).c * (ch.zone === LAVA ? 1 : 0), 2.6 + Math.sin(k / 4 * Math.PI) * 2.2, zz); } }
+  if (ch.zone === CITY && RACE){ raceFill(ch, gz); return; }
   if (ch.zone === CITY){
     const rows = Math.random() < .4 + diff * .35 ? 2 : 1;
     for (let r = 0; r < rows; r++){
@@ -817,6 +838,7 @@ function fill(ch){
     if (Math.random() < .6){ const z = z0 - rnd(2, 12); if (Math.abs(z - gz) > 14) tagLine(ch, z, 0, 5); }
     return;
   }
+  if (RACE){ raceFill(ch, gz); return; }
   const rows = Math.random() < .35 + diff * .35 ? 2 : 1;
   for (let r = 0; r < rows; r++){
     const z = z0 - 7 - r * 15 - rnd(0, 2), roll = Math.random();
@@ -1222,13 +1244,15 @@ async function makeRacer(p, i){
 function clearRace(){ for (const r of RS.racers){ world.remove(r.car); world.remove(r.shadow); r.label.material.map.dispose(); } RS.racers = []; for (const b of RS.shots) world.remove(b.mesh); for (const s of RS.slicks) world.remove(s.mesh); RS.shots = []; RS.slicks = []; }
 
 async function raceSetup(players, secs){
-  RS.phase = 'loading'; clearRace(); reset(true);
+  RS.phase = 'loading'; clearRace();
+  const zq = QS.get('zone'); ZOFF = zq !== null && zq !== '' ? ((+zq | 0) % 4 + 4) % 4 : Math.random() * 4 | 0; zoneNow = -1;
+  reset(true);
   RS.secs = Math.max(20, Math.min(90, secs || 60)); RS.t = 0; RS.sentDone = false; RS.stats = { spins: 0, tows: 0, bumps: 0, items: 0, boosts: 0 };
   const list = players.slice(0, 15);
   RS.racers = await Promise.all(list.map((p, i) => makeRacer(p, i)));
   const n = RS.racers.length, perRow = n > 10 ? 5 : n > 4 ? 4 : n;   // starting grid, rows of up to five
   RS.racers.forEach((r, i) => { const row = i / perRow | 0, col = i % perRow, rowN = Math.min(perRow, n - row * perRow);
-    const rows = Math.ceil(n / perRow); r.x = r.tx = (col - (rowN - 1) / 2) * Math.min(3, 12 / Math.max(1, rowN - 1 || 1)); r.z = -4 - (rows - 1 - row) * 5.2 - (rowN - 1 - col) * .9;   /* staggered: pole (the first player, the top qualifier) starts furthest ahead */ r.s = r.x / (HALF - 1.2); r.speed = 0; r.car.position.set(r.x, 0, r.z); });
+    const rows = Math.ceil(n / perRow); r.x = r.tx = (col - (rowN - 1) / 2) * Math.min(4, (2 * HALF - 5) / Math.max(1, rowN - 1 || 1)); r.z = -4 - (rows - 1 - row) * 5.2 - (rowN - 1 - col) * .9;   /* staggered: pole (the first player, the top qualifier) starts furthest ahead */ r.s = r.x / (HALF - 1.2); r.speed = 0; r.car.position.set(r.x, 0, r.z); });
   RS.focus = -4 - Math.ceil(n / perRow) * 2.6; RS.focusX = 0; while (nextChunk * CH < 320) makeChunk(nextChunk++);
   S.z = RS.focus; S.run = true;
   RS.phase = 'count'; RS.count = 3.6; $('rc').textContent = ''; raceHud(true);
@@ -1253,7 +1277,7 @@ function useItem(r){
   else if (it === 'slick'){ const m = new THREE.Mesh(slickGeo, slickMat); m.position.set(r.x, .05, r.z + 3.2); world.add(m); RS.slicks.push({ x: r.x, z: r.z + 3.2, owner: r, life: 14, mesh: m }); blip(180, .2, 'sine', .07); }
   else if (it === 'plough'){ r.ploughT = 5; blip(140, .3, 'square', .06); }
 }
-function spinOut(r, why){ if (r.ghost > 0 || r.spin > 0) return; if (r.ploughT > 0 && why === 'hit') return; r.spin = 1.1; r.ghost = 1.6; r.boost = 0; RS.stats.spins++; r.buzzOut = 140;
+function spinOut(r, why){ if (r.ghost > 0 || r.spin > 0) return; if (r.ploughT > 0 && why === 'hit') return; r.spin = .7; r.ghost = 1.4; r.boost = 0; RS.stats.spins++; r.buzzOut = 140;
   puff(r.x, r.y + .6, r.z - 1, 24, 1.2, zoneAtZ(r.z) === LAVA ? ORANGE : WHITE); debris(r.x, r.y + .8, r.z - 1.5, 12, why === 'ball' ? 'snow' : 'hit'); blip(110, .3, 'sawtooth', .1); }
 function tow(r){   // back into the pack behind the leaders, on solid ground, briefly see-through
   let z = Math.min(r.z, RS.focus + 7); for (let k = 0; k < 30 && inGap(z); k++) z -= 2;
@@ -1320,7 +1344,7 @@ function raceStep(dt, raw = dt){   // raw: real seconds since the last frame, so
   if (RS.phase === 'count'){
     RS.count -= Math.min(raw, .5); const c = Math.ceil(RS.count - .6), lab = RS.count > .6 ? String(Math.max(1, c)) : 'GO!';
     if ($('rc').textContent !== lab){ $('rc').textContent = lab; $('rc').className = ''; void $('rc').offsetWidth; $('rc').className = 'show'; blip(lab === 'GO!' ? 880 : 440, .18, 'square', .07); }
-    if (RS.count <= 0) RS.phase = 'go';
+    if (RS.count <= 0){ RS.phase = 'go'; showZone(ZONES[zoneAtZ(RS.focus)].name); }
   }
   const going = RS.phase === 'go';
   if (going){ RS.t += Math.min(raw, .5); if (RS.t > .8 && $('rc').className === 'show' && $('rc').textContent === 'GO!') $('rc').className = ''; if (RS.t >= RS.secs) finishRace(); }
@@ -1334,10 +1358,10 @@ function raceStep(dt, raw = dt){   // raw: real seconds since the last frame, so
     r.spin = Math.max(0, r.spin - dt); r.ghost = Math.max(0, r.ghost - dt); r.slick = Math.max(0, r.slick - dt); r.boost = Math.max(0, r.boost - dt); r.big = Math.max(0, r.big - dt); r.ploughT = Math.max(0, r.ploughT - dt);
     const behind = lead ? Math.max(0, r.z - lead.z) : 0;
     const fast = r.boost > 0 || r.big > 0;
-    const target = r.spin > 0 ? raceBase() * .35 : raceBase() + Math.min(7, behind * .2) + (fast ? 12 : 0) - (r.slick > 0 ? 6 : 0);
+    const target = r.spin > 0 ? raceBase() * .35 : raceBase() + Math.min(11, behind * .32) + (fast ? 12 : 0) - (r.slick > 0 ? 6 : 0);
     r.speed += (target - r.speed) * Math.min(1, dt * (fast ? 3 : 1.4));
-    const grip = r.air ? .6 : r.slick > 0 ? 1.2 : RZ.grip;
-    if (r.spin > 0) r.vx *= Math.pow(.2, dt); else r.vx += ((r.tx - r.x) * 7 - r.vx) * Math.min(1, grip * dt);
+    const grip = r.air ? .6 : r.slick > 0 ? 1.2 : rz === ICE ? 15 : 20;   // races: a phone thumb wants an answer now (about 0.17 s to the new line), the lake only a touch looser
+    if (r.spin > 0) r.vx *= Math.pow(.2, dt); else r.vx += (clamp((r.tx - r.x) * 22, -32, 32) - r.vx) * Math.min(1, grip * dt);
     r.x += r.vx * dt;
     if (Math.abs(r.x) > HALF - .95){ r.x = Math.sign(r.x) * (HALF - .95); r.vx *= -.3; r.speed *= .985; }
     const zPrev = r.z; r.z -= r.speed * (r.falling ? .5 : 1) * dt;
@@ -1345,7 +1369,7 @@ function raceStep(dt, raw = dt){   // raw: real seconds since the last frame, so
     else if (r.air){ r.airT += dt; r.vy -= 22 * dt; r.y += r.vy * dt; if (r.y <= 0){ r.y = 0; r.air = false; r.sus.pv -= 2.2 + r.airT; r.airT = 0; r.vy = 0; puff(r.x, .2, r.z, 14, 1, rz >= CITY ? DUST : WHITE); } }
     if (!r.air && !r.falling && rz >= CITY && r.ghost <= 0){ const L = platInfo(r.z); if (Math.abs(r.x - L.c) > L.hw - .3 || inGap(r.z)){ r.falling = true; r.vy = 0; r.buzzOut = 100; } }
     if (!r.air && !r.falling && rz >= CITY && r.ghost > 0){ const L = platInfo(r.z); if (inGap(r.z)){ r.air = true; r.vy = 6; } else if (Math.abs(r.x - L.c) > L.hw - .8) r.x = L.c + Math.sign(r.x - L.c) * (L.hw - .8); }
-    if (r.z > RS.focus + 26 + clamp((RS.spread || 0) - 14, 0, 40) * .3) tow(r);   // dropped off the back of the screen
+    if (r.z > RS.focus + 26 + clamp((RS.spread || 0) - 14, 0, 40) * .3){ RS.stats.back = (RS.stats.back || 0) + 1; tow(r); }   // dropped off the back of the screen
     for (const o of obs){
       if (Math.abs(o.z - r.z) > o.l / 2 + 1.9) continue;
       if (o.kind === 'tag'){ if (o.mesh.visible && Math.abs(o.x - r.x) < 1.5 && Math.abs(o.y - (r.y + .8)) < 1.6){ o.mesh.visible = false; r.tags++; popTag(o.x, o.y + 1.2, o.z); if (!r.item && Math.random() < .3){ r.item = pick(Object.keys(ITEMS)); blip(1200, .12, 'triangle', .05); } } continue; }
@@ -1374,7 +1398,7 @@ function raceStep(dt, raw = dt){   // raw: real seconds since the last frame, so
       if (a.ghost > 0 || b.ghost > 0 || a.air || b.air || a.falling || b.falling) continue;
       const dx = b.x - a.x, dz = b.z - a.z; if (Math.abs(dx) > 1.85 || Math.abs(dz) > 4.2) continue;
       const push = (1.9 - Math.abs(dx)) * (dx >= 0 ? 1 : -1);
-      a.x -= push * .5; b.x += push * .5; a.vx -= push * 5; b.vx += push * 5;
+      a.x -= push * .5; b.x += push * .5; a.vx -= push * 3.5; b.vx += push * 3.5;
       const back = dz > 0 ? b : a; back.speed *= .985;
       if (!a.bumpT || RS.t - a.bumpT > .8){ a.bumpT = RS.t; b.bumpT = RS.t; RS.stats.bumps++; a.buzzOut = a.buzzOut || 35; b.buzzOut = b.buzzOut || 35; blip(160 + rnd(0, 60), .08, 'square', .05); }
     }
@@ -1419,7 +1443,7 @@ function raceStep(dt, raw = dt){   // raw: real seconds since the last frame, so
 
   // camera: high above the pack, wide enough to see the whole road
   const wide = innerWidth > innerHeight;
-  const pull = clamp((RS.spread || 0) - 14, 0, 40) * .32; tmpC.set(RS.focusX, (wide ? 12.5 : 15) + pull * .55, RS.focus + (wide ? 17 : 21) + pull); world.localToWorld(tmpC);
+  const pull = clamp((RS.spread || 0) - 14, 0, 40) * .32; tmpC.set(RS.focusX, (wide ? 15 : 18) + pull * .55, RS.focus + (wide ? 19 : 24) + pull); world.localToWorld(tmpC);
   const kk = Math.min(1, dt * 4); cam.position.lerp(tmpC, kk);
   tmpT.set(RS.focusX * .6, .5, RS.focus - 13); world.localToWorld(tmpT); cam.lookAt(tmpT);
   skyDome.position.copy(cam.position);
@@ -1445,7 +1469,7 @@ const shScene = new THREE.Scene(), shCam = new THREE.PerspectiveCamera(28, 1, .1
 const SH = { car: null, s: 0, ts: 0, boost: false, hit: 0, wob: 0, t: 0, last: 0, road: null, flames: null };
 function showBoot(){
   const ci = ((+QS.get('show') | 0) % 15 + 15) % 15, hex = PALETTE[ci], type = CAR_OF[ci % 3];
-  postOn = false; R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.toneMappingExposure = .9; resize();
+  postOn = false; R.setPixelRatio(Math.min(devicePixelRatio, 1.5)); R.toneMappingExposure = .9; resize();
   shScene.environment = scene.environment;
   const bg = new THREE.Color(QS.get('bg') || '#10203a'); shScene.background = bg; shScene.fog = new THREE.Fog(bg, 9, 26);
   shScene.add(new THREE.HemisphereLight(0xe8f2ff, 0x3a4c70, 1.7));
@@ -1467,6 +1491,7 @@ function showBoot(){
   toParent({ pd: 'showready' });
 }
 function showFrame(now){
+  if (now - (SH.last || 0) < 30){ requestAnimationFrame(showFrame); return; }   // 30 fps is plenty for this, and leaves the phone free to answer the thumb
   const dt = Math.min(.05, (now - (SH.last || now)) / 1000); SH.last = now; SH.t += dt;
   SH.s += (SH.ts - SH.s) * Math.min(1, dt * 14);
   const speed = SH.boost ? 40 : 26;
